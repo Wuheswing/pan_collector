@@ -5,9 +5,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cloud_drive_type.dart';
 import '../models/drive_account.dart';
 
+enum SearchMode {
+  /// 默认：手机直接并发请求多个内置资源源（无需电脑/服务器）
+  builtin,
+  /// 可选：连接自建或远程 PanSou 后端服务器
+  pansouServer;
+
+  static SearchMode fromKey(String? key) {
+    if (key == SearchMode.pansouServer.name) return SearchMode.pansouServer;
+    return SearchMode.builtin;
+  }
+}
+
 class SettingsService {
+  static const _kSearchMode = 'search_engine_mode';
+  static const _kIncludeTelegram = 'builtin_include_tg';
   static const _kPansouUrl = 'pansou_base_url';
-  static const _kDemoMode = 'demo_mode_enabled';
   static const _kAutoCollectOnTransfer = 'auto_collect_on_transfer';
   static const _kSearchHistory = 'search_history';
   static const _kAccountPrefix = 'drive_account_';
@@ -16,6 +29,26 @@ class SettingsService {
 
   Future<SharedPreferences> _getPrefs() async {
     return _prefs ??= await SharedPreferences.getInstance();
+  }
+
+  Future<SearchMode> getSearchMode() async {
+    final prefs = await _getPrefs();
+    return SearchMode.fromKey(prefs.getString(_kSearchMode));
+  }
+
+  Future<void> setSearchMode(SearchMode mode) async {
+    final prefs = await _getPrefs();
+    await prefs.setString(_kSearchMode, mode.name);
+  }
+
+  Future<bool> isIncludeTelegram() async {
+    final prefs = await _getPrefs();
+    return prefs.getBool(_kIncludeTelegram) ?? true;
+  }
+
+  Future<void> setIncludeTelegram(bool enabled) async {
+    final prefs = await _getPrefs();
+    await prefs.setBool(_kIncludeTelegram, enabled);
   }
 
   Future<String> getPansouUrl() async {
@@ -27,18 +60,6 @@ class SettingsService {
     final prefs = await _getPrefs();
     final cleaned = url.trim().replaceAll(RegExp(r'/+$'), '');
     await prefs.setString(_kPansouUrl, cleaned);
-  }
-
-  Future<bool> isDemoMode() async {
-    final prefs = await _getPrefs();
-    // 未填写 PanSou 地址时默认开启演示模式，方便首次体验
-    final url = prefs.getString(_kPansouUrl) ?? '';
-    return prefs.getBool(_kDemoMode) ?? url.isEmpty;
-  }
-
-  Future<void> setDemoMode(bool enabled) async {
-    final prefs = await _getPrefs();
-    await prefs.setBool(_kDemoMode, enabled);
   }
 
   Future<bool> isAutoCollectOnTransfer() async {

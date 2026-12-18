@@ -36,7 +36,7 @@ class _SearchPageState extends State<SearchPage> {
   final Set<String> _transferringUrls = {};
   CloudDriveType? _selectedDrive;
   bool _loading = false;
-  bool _isDemoResult = false;
+  bool _hasSearched = false;
   String? _error;
 
   static const _filterDrives = [
@@ -82,24 +82,27 @@ class _SearchPageState extends State<SearchPage> {
     setState(() {
       _loading = true;
       _error = null;
+      _hasSearched = true;
     });
 
     try {
       await widget.settingsService.addSearchHistory(kw);
+      final mode = await widget.settingsService.getSearchMode();
       final baseUrl = await widget.settingsService.getPansouUrl();
-      final demo = await widget.settingsService.isDemoMode();
+      final includeTg = await widget.settingsService.isIncludeTelegram();
+
       final resp = await widget.panSouService.search(
         keyword: kw,
+        mode: mode,
         baseUrl: baseUrl,
         filterDrive: _selectedDrive,
-        demoMode: demo,
+        includeTelegram: includeTg,
       );
       final urls = await widget.dbService.getAllCollectedNormalizedUrls();
       final history = await widget.settingsService.getSearchHistory();
       if (!mounted) return;
       setState(() {
         _results = resp.items;
-        _isDemoResult = resp.isDemo;
         _collectedUrls = urls;
         _history = history;
       });
@@ -159,15 +162,29 @@ class _SearchPageState extends State<SearchPage> {
       appBar: AppBar(
         title: const Text('云盘聚合搜索', style: TextStyle(fontWeight: FontWeight.w700)),
         centerTitle: false,
+        actions: [
+          if (_results.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Center(
+                child: Text(
+                  '共 ${_results.length} 条',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [
-          // 搜索输入栏
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
             child: SearchBar(
               controller: _searchCtrl,
-              hintText: '搜影视、电子书、软件、学习资料...',
+              hintText: '直接搜影视、电子书、软件、学习资料...',
               elevation: const WidgetStatePropertyAll(0),
               backgroundColor: WidgetStatePropertyAll(
                 theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
@@ -196,7 +213,6 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
 
-          // 网盘筛选栏
           SizedBox(
             height: 40,
             child: ListView(
@@ -230,40 +246,24 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
 
-          // 演示模式提醒条
-          if (_isDemoResult && _results.isNotEmpty)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(14, 6, 14, 2),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 16, color: Colors.orange),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '当前为演示数据。前往「设置」填入你的 PanSou 服务地址即可搜真实全网资源。',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(14),
               child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
             ),
 
-          // 主体内容
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text('正在并发检索各大网盘资源源...', style: TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  )
                 : _results.isEmpty
                     ? _buildEmptyOrHistory(theme)
                     : ListView.builder(
@@ -290,6 +290,20 @@ class _SearchPageState extends State<SearchPage> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
+        if (_hasSearched && _error == null) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 18),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              '未找到匹配结果，建议换个更简短的关键词，或切换上方网盘筛选为「全部网盘」重试。',
+              style: TextStyle(fontSize: 13),
+            ),
+          ),
+        ],
         if (_history.isNotEmpty) ...[
           Row(
             children: [
@@ -322,20 +336,21 @@ class _SearchPageState extends State<SearchPage> {
           child: Column(
             children: [
               Icon(
-                Icons.cloud_sync_rounded,
-                size: 56,
-                color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                Icons.phone_iphone_rounded,
+                size: 52,
+                color: theme.colorScheme.primary.withValues(alpha: 0.4),
               ),
               const SizedBox(height: 10),
               Text(
-                '输入关键词，聚合搜索夸克 / 阿里 / 百度等网盘',
+                '已启用手机内置多源直连引擎（无需绑定电脑）',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                '搜到后可一键收藏入库，或直接转存到你的个人网盘',
+                '直接输入关键词即可并发搜索夸克 / 阿里 / 百度 / UC / 迅雷等资源',
+                textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

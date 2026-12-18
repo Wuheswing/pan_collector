@@ -22,7 +22,8 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final _pansouCtrl = TextEditingController();
-  bool _demoMode = true;
+  SearchMode _searchMode = SearchMode.builtin;
+  bool _includeTelegram = true;
   bool _autoCollect = true;
   bool _testing = false;
   Map<CloudDriveType, DriveAccountConfig> _accounts = {};
@@ -40,14 +41,16 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _load() async {
+    final mode = await widget.settingsService.getSearchMode();
+    final includeTg = await widget.settingsService.isIncludeTelegram();
     final url = await widget.settingsService.getPansouUrl();
-    final demo = await widget.settingsService.isDemoMode();
     final autoCollect = await widget.settingsService.isAutoCollectOnTransfer();
     final accounts = await widget.settingsService.getSupportedAccounts();
     if (!mounted) return;
     setState(() {
+      _searchMode = mode;
+      _includeTelegram = includeTg;
       _pansouCtrl.text = url;
-      _demoMode = demo;
       _autoCollect = autoCollect;
       _accounts = accounts;
     });
@@ -56,13 +59,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _savePansouUrl() async {
     final url = _pansouCtrl.text.trim();
     await widget.settingsService.setPansouUrl(url);
-    if (url.isNotEmpty && _demoMode) {
-      await widget.settingsService.setDemoMode(false);
-      setState(() => _demoMode = false);
-    }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PanSou 服务地址已保存')),
+        const SnackBar(content: Text('自定义 PanSou 服务地址已保存')),
       );
     }
   }
@@ -219,8 +218,8 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(14),
         children: [
-          // 1. PanSou 后端配置
-          Text('聚合搜索源 (PanSou)', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          // 1. 搜索引擎模式选择
+          Text('搜索引擎模式', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Card(
             elevation: 0,
@@ -233,51 +232,84 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
-                    controller: _pansouCtrl,
-                    keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: 'PanSou 服务地址',
-                      hintText: '例如：http://192.168.1.10:8888 或 https://你的域名',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _testing ? null : _testPansou,
-                          icon: _testing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.wifi_tethering_rounded, size: 18),
-                          label: const Text('测试连通性'),
-                        ),
+                  SegmentedButton<SearchMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: SearchMode.builtin,
+                        icon: Icon(Icons.phone_iphone_rounded, size: 18),
+                        label: Text('手机内置直连'),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: _savePansouUrl,
-                          child: const Text('保存地址'),
-                        ),
+                      ButtonSegment(
+                        value: SearchMode.pansouServer,
+                        icon: Icon(Icons.dns_outlined, size: 18),
+                        label: Text('自定义服务器'),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('演示模式', style: TextStyle(fontSize: 14)),
-                    subtitle: const Text('开启后使用内置示例结果，关闭则请求上方 PanSou 接口', style: TextStyle(fontSize: 12)),
-                    value: _demoMode,
-                    onChanged: (v) async {
-                      await widget.settingsService.setDemoMode(v);
-                      setState(() => _demoMode = v);
+                    selected: {_searchMode},
+                    onSelectionChanged: (s) async {
+                      final next = s.first;
+                      await widget.settingsService.setSearchMode(next);
+                      setState(() => _searchMode = next);
                     },
                   ),
+                  const SizedBox(height: 10),
+                  if (_searchMode == SearchMode.builtin) ...[
+                    Text(
+                      '已内置影盘社、爱看聚合、小云搜索、美体资源、海豚搜等多个直连源，无需开启电脑或配置服务器，4G/5G/Wi-Fi 均可直接搜全网资源。',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('同时并发检索公开 TG 频道', style: TextStyle(fontSize: 14)),
+                      subtitle: const Text(
+                        '手机开启网络代理时可额外搜到最新 TG 频道资源（未开代理时自动静默跳过）',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _includeTelegram,
+                      onChanged: (v) async {
+                        await widget.settingsService.setIncludeTelegram(v);
+                        setState(() => _includeTelegram = v);
+                      },
+                    ),
+                  ] else ...[
+                    TextField(
+                      controller: _pansouCtrl,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                        labelText: 'PanSou 服务地址',
+                        hintText: '例如：https://你的域名 或 http://192.168.1.10:8888',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _testing ? null : _testPansou,
+                            icon: _testing
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.wifi_tethering_rounded, size: 18),
+                            label: const Text('测试连通性'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: _savePansouUrl,
+                            child: const Text('保存地址'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -2,21 +2,23 @@ import 'package:dio/dio.dart';
 
 import '../models/cloud_drive_type.dart';
 import '../models/pan_resource.dart';
+import 'builtin_search_service.dart';
+import 'settings_service.dart';
 
 class SearchResponse {
   const SearchResponse({
     required this.items,
     required this.total,
-    this.isDemo = false,
+    required this.mode,
   });
 
   final List<PanResource> items;
   final int total;
-  final bool isDemo;
+  final SearchMode mode;
 }
 
 class PanSouService {
-  PanSouService({Dio? dio})
+  PanSouService({Dio? dio, BuiltinSearchService? builtinService})
       : _dio = dio ??
             Dio(
               BaseOptions(
@@ -24,14 +26,16 @@ class PanSouService {
                 receiveTimeout: const Duration(seconds: 25),
                 headers: {
                   'Accept': 'application/json',
-                  'User-Agent': 'PanCollector/1.0 (iOS)',
+                  'User-Agent': 'PanCollector/1.1 (iOS)',
                 },
               ),
-            );
+            ),
+        _builtin = builtinService ?? BuiltinSearchService(dio: dio);
 
   final Dio _dio;
+  final BuiltinSearchService _builtin;
 
-  /// 测试 PanSou 服务器连通性
+  /// 测试自定义 PanSou 服务器连通性
   Future<({bool ok, String message})> testConnection(String baseUrl) async {
     final cleaned = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (cleaned.isEmpty) {
@@ -45,7 +49,6 @@ class PanSouService {
       if (resp.statusCode == 200) {
         return (ok: true, message: '连接成功（/api/health 响应正常）');
       }
-      // 兼容旧版没有 /api/health 的部署，改试探 /api/search
       final searchResp = await _dio.get<dynamic>(
         '$cleaned/api/search',
         queryParameters: {'kw': 'test', 'res': 'merge'},
@@ -62,29 +65,35 @@ class PanSouService {
     }
   }
 
-  /// 调用 PanSou 聚合搜索接口
+  /// 聚合搜索入口：默认使用手机内置多源直连引擎，也可切换自定义 PanSou 服务器
   Future<SearchResponse> search({
     required String keyword,
-    required String baseUrl,
+    SearchMode mode = SearchMode.builtin,
+    String baseUrl = '',
     CloudDriveType? filterDrive,
-    bool demoMode = false,
+    bool includeTelegram = true,
   }) async {
     final kw = keyword.trim();
     if (kw.isEmpty) {
-      return const SearchResponse(items: [], total: 0);
+      return SearchResponse(items: const [], total: 0, mode: mode);
+    }
+
+    if (mode == SearchMode.builtin) {
+      final items = await _builtin.searchAll(
+        kw,
+        filterDrive: filterDrive,
+        includeTelegram: includeTelegram,
+      );
+      return SearchResponse(
+        items: items,
+        total: items.length,
+        mode: SearchMode.builtin,
+      );
     }
 
     final cleaned = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    if (demoMode || cleaned.isEmpty) {
-      final mock = _buildDemoResults(kw);
-      final filtered = filterDrive == null
-          ? mock
-          : mock.where((e) => e.driveType == filterDrive).toList();
-      return SearchResponse(
-        items: filtered,
-        total: filtered.length,
-        isDemo: true,
-      );
+    if (cleaned.isEmpty) {
+      throw Exception('当前选择了自定义服务器模式，但尚未填写 PanSou 服务地址');
     }
 
     final queryParams = <String, dynamic>{
@@ -106,7 +115,7 @@ class PanSouService {
     return SearchResponse(
       items: filtered,
       total: filtered.length,
-      isDemo: false,
+      mode: SearchMode.pansouServer,
     );
   }
 
@@ -156,7 +165,6 @@ class PanSouService {
       );
     }
 
-    // 1. 解析 merged_by_type: { "quark": [...], "baidu": [...] }
     final merged = data['merged_by_type'];
     if (merged is Map<String, dynamic>) {
       for (final entry in merged.entries) {
@@ -171,7 +179,6 @@ class PanSouService {
       }
     }
 
-    // 2. 兼容 results 扁平列表（部分 PanSou 插件/版本返回）
     final flat = data['results'];
     if (flat is List) {
       for (final entry in flat) {
@@ -210,51 +217,10 @@ class PanSouService {
     if (queryPwd != null && queryPwd.trim().isNotEmpty) {
       return queryPwd.trim();
     }
-    final match = RegExp(r'(?:提取码|密码|访问码|pwd)[：:\s]*([a-zA-Z0-9]{4,6})',
-            caseSensitive: false)
-        .firstMatch(text);
+    final match = RegExp(
+      r'(?:提取码|密码|访问码|pwd)[：:\s]*([a-zA-Z0-9]{4,6})',
+      caseSensitive: false,
+    ).firstMatch(text);
     return match?.group(1) ?? '';
-  }
-
-  static List<PanResource> _buildDemoResults(String kw) {
-    final now = DateTime.now();
-    return [
-      PanResource(
-        title: '$kw - 4K HDR 完整合集（夸克高速源）',
-        url: 'https://pan.quark.cn/s/demoQuark123456',
-        driveType: CloudDriveType.quark,
-        password: '8888',
-        source: '演示源 · 夸克频道',
-        publishedAt: now.subtract(const Duration(hours: 2)),
-        collectedAt: now,
-      ),
-      PanResource(
-        title: '$kw 精选学习资料与配套源码',
-        url: 'https://www.alipan.com/s/demoAliyun7890',
-        driveType: CloudDriveType.aliyun,
-        password: 'a1b2',
-        source: '演示源 · 阿里云盘',
-        publishedAt: now.subtract(const Duration(hours: 6)),
-        collectedAt: now,
-      ),
-      PanResource(
-        title: '$kw 典藏整理版（含目录与说明）',
-        url: 'https://pan.baidu.com/s/1demoBaidu56789?pwd=xyzw',
-        driveType: CloudDriveType.baidu,
-        password: 'xyzw',
-        source: '演示源 · 百度分享',
-        publishedAt: now.subtract(const Duration(days: 1)),
-        collectedAt: now,
-      ),
-      PanResource(
-        title: '$kw 备用镜像（UC / 115）',
-        url: 'https://drive.uc.cn/s/demoUc998877',
-        driveType: CloudDriveType.uc,
-        password: '',
-        source: '演示源 · UC网盘',
-        publishedAt: now.subtract(const Duration(days: 2)),
-        collectedAt: now,
-      ),
-    ];
   }
 }

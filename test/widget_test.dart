@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pan_collector/models/cloud_drive_type.dart';
 import 'package:pan_collector/models/pan_resource.dart';
+import 'package:pan_collector/services/builtin_search_service.dart';
 import 'package:pan_collector/services/local_db_service.dart';
 import 'package:pan_collector/services/pansou_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -9,6 +12,23 @@ void main() {
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+  });
+
+  group('BuiltinSearchService 内置直连引擎测试', () {
+    test('能够正确解密小云搜索 (Yunso) 的 Base64+XOR 链接与直链', () {
+      const plainUrl = 'https://pan.quark.cn/s/987654321abc';
+      expect(BuiltinSearchService.decryptYunsoUrl('$plainUrl?'), plainUrl);
+
+      const key = 'pWz1vnL1fTkOvTMW3f9M1jJWfneUIh50';
+      final rawBytes = utf8.encode(plainUrl);
+      final keyBytes = utf8.encode(key);
+      final encBytes = List<int>.generate(
+        rawBytes.length,
+        (i) => rawBytes[i] ^ keyBytes[i % keyBytes.length],
+      );
+      final b64 = base64Encode(encBytes);
+      expect(BuiltinSearchService.decryptYunsoUrl(b64), plainUrl);
+    });
   });
 
   group('PanSouService 解析测试', () {
@@ -75,13 +95,11 @@ void main() {
       expect(first.isDuplicate, isFalse);
       expect(first.item.id, isNotNull);
 
-      // 相同链接（有无末尾斜杠）自动去重
       final second = await db.collectResource(
         item.copyWith(url: 'https://pan.quark.cn/s/flutter123'),
       );
       expect(second.isDuplicate, isTrue);
 
-      // 更新分类、标签与链接状态
       await db.updateResource(
         first.item.copyWith(category: '电子书', tags: ['Flutter', 'iOS']),
       );
