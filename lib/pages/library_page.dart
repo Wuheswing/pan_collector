@@ -5,6 +5,7 @@ import '../models/pan_resource.dart';
 import '../services/link_validator_service.dart';
 import '../services/local_db_service.dart';
 import '../services/transfer/transfer_manager.dart';
+import '../widgets/glass_widgets.dart';
 import '../widgets/resource_card.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -138,22 +139,23 @@ class _LibraryPageState extends State<LibraryPage> {
     final noteCtrl = TextEditingController(text: item.note);
     final pwdCtrl = TextEditingController(text: item.password);
 
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showGlassModalSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => Padding(
+      builder: (ctx) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           16,
+          12,
           16,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 16,
+          MediaQuery.of(ctx).viewInsets.bottom + 20,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('编辑资源信息', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              '编辑资源信息',
+              style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: catCtrl,
@@ -239,9 +241,12 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text('本地资源库 (${_items.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(
+        title: '本地资源库 (${_items.length})',
         actions: [
           IconButton(
             tooltip: '批量检测有效性',
@@ -266,36 +271,42 @@ class _LibraryPageState extends State<LibraryPage> {
       ),
       body: Column(
         children: [
-          // 筛选搜索框
+          // 毛玻璃筛选框
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-            child: TextField(
-              controller: _filterCtrl,
-              decoration: InputDecoration(
-                hintText: '在收藏库中筛选标题、标签、备注...',
-                prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
-                suffixIcon: _filterCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () {
-                          _filterCtrl.clear();
-                          _reload();
-                        },
-                      )
-                    : null,
-                isDense: true,
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            child: GlassContainer(
+              borderRadius: 24,
+              blurSigma: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Row(
+                children: [
+                  Icon(Icons.filter_list_rounded, size: 20, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _filterCtrl,
+                      decoration: const InputDecoration(
+                        hintText: '在收藏库中筛选标题、标签、备注...',
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      onChanged: (_) => _reload(),
+                    ),
+                  ),
+                  if (_filterCtrl.text.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        _filterCtrl.clear();
+                        _reload();
+                      },
+                    ),
+                ],
               ),
-              onChanged: (_) => _reload(),
             ),
           ),
 
-          // 分类 + 状态筛选条
           SizedBox(
             height: 38,
             child: ListView(
@@ -308,6 +319,9 @@ class _LibraryPageState extends State<LibraryPage> {
                     child: ChoiceChip(
                       label: Text(cat),
                       selected: _selectedCategory == cat,
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.55),
                       onSelected: (_) {
                         setState(() => _selectedCategory = cat);
                         _reload();
@@ -321,6 +335,9 @@ class _LibraryPageState extends State<LibraryPage> {
                     child: FilterChip(
                       label: Text(st.label),
                       selected: _selectedStatus == st,
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.55),
                       onSelected: (s) {
                         setState(() => _selectedStatus = s ? st : null);
                         _reload();
@@ -344,35 +361,43 @@ class _LibraryPageState extends State<LibraryPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : _items.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.bookmarks_outlined,
-                              size: 52,
-                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: GlassContainer(
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                            borderRadius: 22,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.bookmarks_outlined,
+                                  size: 48,
+                                  color: theme.colorScheme.primary.withValues(alpha: 0.65),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  '本地资源库还是空的',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '在搜索页点击「收藏」即可保存并自动去重入库',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 10),
-                            Text(
-                              '本地资源库还是空的',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '在搜索页点击「收藏」即可保存并去重入库',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       )
                     : RefreshIndicator(
                         onRefresh: _reload,
                         child: ListView.builder(
-                          padding: const EdgeInsets.only(top: 4, bottom: 24),
+                          padding: const EdgeInsets.only(top: 6, bottom: 110),
                           itemCount: _items.length,
                           itemBuilder: (context, index) {
                             final item = _items[index];

@@ -1,11 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/pan_resource.dart';
 import '../models/transfer_record.dart';
 import '../services/local_db_service.dart';
 import '../services/transfer/transfer_manager.dart';
 import '../widgets/drive_badge.dart';
+import '../widgets/glass_widgets.dart';
 
 class TransferPage extends StatefulWidget {
   const TransferPage({
@@ -85,8 +86,9 @@ class _TransferPageState extends State<TransferPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('转存记录', style: TextStyle(fontWeight: FontWeight.w700)),
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(
+        title: '转存记录',
         actions: [
           if (_records.isNotEmpty)
             IconButton(
@@ -103,35 +105,43 @@ class _TransferPageState extends State<TransferPage> {
           ? const Center(child: CircularProgressIndicator())
           : _records.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.cloud_done_outlined,
-                        size: 52,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: GlassContainer(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                      borderRadius: 22,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.cloud_done_outlined,
+                            size: 48,
+                            color: theme.colorScheme.primary.withValues(alpha: 0.65),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            '暂无转存记录',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '先在「设置」填入夸克/阿里/百度账号，即可在搜索页一键转存',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '暂无转存记录',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '先在「设置」填入夸克/阿里/百度账号，即可在搜索页一键转存',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 )
               : RefreshIndicator(
                   onRefresh: _reload,
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.only(top: 10, bottom: 110),
                     itemCount: _records.length,
                     itemBuilder: (context, index) {
                       final r = _records[index];
@@ -150,19 +160,14 @@ class _TransferPageState extends State<TransferPage> {
                           ),
                       };
 
-                      return Card(
-                        elevation: 0,
+                      return GlassContainer(
                         margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-                          ),
-                        ),
+                        borderRadius: 16,
+                        blurSigma: 14,
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 8,
+                            vertical: 6,
                           ),
                           title: Row(
                             children: [

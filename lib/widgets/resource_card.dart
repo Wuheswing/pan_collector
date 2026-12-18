@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pan_resource.dart';
 import 'drive_badge.dart';
+import 'glass_widgets.dart';
 
 class ResourceCard extends StatelessWidget {
   const ResourceCard({
@@ -63,24 +64,19 @@ class ResourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final dateText = DateFormat('MM-dd HH:mm')
         .format(resource.publishedAt ?? resource.collectedAt);
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65),
-        ),
-      ),
-      child: Padding(
+    return RepaintBoundary(
+      child: GlassContainer(
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         padding: const EdgeInsets.all(14),
+        borderRadius: 18,
+        blurSigma: 14,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 顶部：网盘徽章 + 状态 + 时间 + 编辑/删除菜单
             Row(
               children: [
                 DriveBadge(type: resource.driveType),
@@ -91,9 +87,9 @@ class ResourceCard extends StatelessWidget {
                 if (resource.password.isNotEmpty) ...[
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.7),
+                      color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.10),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -101,7 +97,7 @@ class ResourceCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSecondaryContainer,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
                   ),
@@ -137,7 +133,6 @@ class ResourceCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            // 标题
             Text(
               resource.title,
               maxLines: 2,
@@ -148,7 +143,6 @@ class ResourceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            // URL 与来源
             Text(
               resource.url,
               maxLines: 1,
@@ -190,9 +184,13 @@ class ResourceCard extends StatelessWidget {
               ],
             ],
             const SizedBox(height: 10),
-            const Divider(height: 1),
+            Divider(
+              height: 1,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : Colors.black.withValues(alpha: 0.06),
+            ),
             const SizedBox(height: 8),
-            // 底部快捷操作区
             Row(
               children: [
                 if (onCollect != null)
@@ -205,6 +203,14 @@ class ResourceCard extends StatelessWidget {
                       ),
                       label: Text(isCollected ? '已收藏' : '收藏', style: const TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
+                        backgroundColor: isDark
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : Colors.white.withValues(alpha: 0.45),
+                        side: BorderSide(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.16)
+                              : theme.colorScheme.primary.withValues(alpha: 0.25),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -266,7 +272,7 @@ class _MiniTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(

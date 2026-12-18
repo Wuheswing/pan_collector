@@ -6,6 +6,7 @@ import '../services/local_db_service.dart';
 import '../services/pansou_service.dart';
 import '../services/settings_service.dart';
 import '../services/transfer/transfer_manager.dart';
+import '../widgets/glass_widgets.dart';
 import '../widgets/resource_card.dart';
 
 class SearchPage extends StatefulWidget {
@@ -158,10 +159,12 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('云盘聚合搜索', style: TextStyle(fontWeight: FontWeight.w700)),
-        centerTitle: false,
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(
+        title: '云盘聚合搜索',
         actions: [
           if (_results.isNotEmpty)
             Padding(
@@ -171,7 +174,7 @@ class _SearchPageState extends State<SearchPage> {
                   '共 ${_results.length} 条',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -180,39 +183,52 @@ class _SearchPageState extends State<SearchPage> {
       ),
       body: Column(
         children: [
+          // 毛玻璃搜索栏
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-            child: SearchBar(
-              controller: _searchCtrl,
-              hintText: '直接搜影视、电子书、软件、学习资料...',
-              elevation: const WidgetStatePropertyAll(0),
-              backgroundColor: WidgetStatePropertyAll(
-                theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+            child: GlassContainer(
+              borderRadius: 28,
+              blurSigma: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      decoration: const InputDecoration(
+                        hintText: '直接搜影视、电子书、软件、学习资料...',
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _performSearch(),
+                    ),
+                  ),
+                  if (_searchCtrl.text.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() {});
+                      },
+                    ),
+                  FilledButton(
+                    onPressed: _loading ? null : () => _performSearch(),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                    child: const Text('搜索'),
+                  ),
+                ],
               ),
-              leading: const Icon(Icons.search_rounded),
-              trailing: [
-                if (_searchCtrl.text.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () {
-                      _searchCtrl.clear();
-                      setState(() {});
-                    },
-                  ),
-                FilledButton(
-                  onPressed: _loading ? null : () => _performSearch(),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                  child: const Text('搜索'),
-                ),
-              ],
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _performSearch(),
             ),
           ),
 
+          // 半透明网盘筛选栏
           SizedBox(
             height: 40,
             child: ListView(
@@ -224,6 +240,9 @@ class _SearchPageState extends State<SearchPage> {
                   child: FilterChip(
                     label: const Text('全部网盘'),
                     selected: _selectedDrive == null,
+                    backgroundColor: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.55),
                     onSelected: (_) {
                       setState(() => _selectedDrive = null);
                       if (_searchCtrl.text.trim().isNotEmpty) _performSearch();
@@ -236,6 +255,9 @@ class _SearchPageState extends State<SearchPage> {
                     child: FilterChip(
                       label: Text(drive.shortLabel),
                       selected: _selectedDrive == drive,
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.55),
                       onSelected: (selected) {
                         setState(() => _selectedDrive = selected ? drive : null);
                         if (_searchCtrl.text.trim().isNotEmpty) _performSearch();
@@ -254,20 +276,24 @@ class _SearchPageState extends State<SearchPage> {
 
           Expanded(
             child: _loading
-                ? const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 12),
-                        Text('正在并发检索各大网盘资源源...', style: TextStyle(fontSize: 13)),
-                      ],
+                ? Center(
+                    child: GlassContainer(
+                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
+                      borderRadius: 20,
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: 12),
+                          Text('正在并发检索各大网盘资源源...', style: TextStyle(fontSize: 13)),
+                        ],
+                      ),
                     ),
                   )
                 : _results.isEmpty
-                    ? _buildEmptyOrHistory(theme)
+                    ? _buildEmptyOrHistory(theme, isDark)
                     : ListView.builder(
-                        padding: const EdgeInsets.only(top: 4, bottom: 24),
+                        padding: const EdgeInsets.only(top: 6, bottom: 110),
                         itemCount: _results.length,
                         itemBuilder: (context, index) {
                           final item = _results[index];
@@ -286,73 +312,84 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  Widget _buildEmptyOrHistory(ThemeData theme) {
+  Widget _buildEmptyOrHistory(ThemeData theme, bool isDark) {
     return ListView(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
       children: [
-        if (_hasSearched && _error == null) ...[
-          Container(
+        if (_hasSearched && _error == null)
+          GlassContainer(
+            margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.all(14),
-            margin: const EdgeInsets.only(bottom: 18),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(12),
-            ),
+            borderRadius: 16,
             child: const Text(
               '未找到匹配结果，建议换个更简短的关键词，或切换上方网盘筛选为「全部网盘」重试。',
               style: TextStyle(fontSize: 13),
             ),
           ),
-        ],
         if (_history.isNotEmpty) ...[
-          Row(
-            children: [
-              Text('最近搜索', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-              const Spacer(),
-              TextButton(
-                onPressed: () async {
-                  await widget.settingsService.clearSearchHistory();
-                  if (mounted) setState(() => _history = []);
-                },
-                child: const Text('清空', style: TextStyle(fontSize: 12)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final kw in _history)
-                ActionChip(
-                  label: Text(kw),
-                  onPressed: () => _performSearch(kw),
+          GlassContainer(
+            margin: const EdgeInsets.only(bottom: 18),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+            borderRadius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      '最近搜索',
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () async {
+                        await widget.settingsService.clearSearchHistory();
+                        if (mounted) setState(() => _history = []);
+                      },
+                      child: const Text('清空', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
                 ),
-            ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final kw in _history)
+                      ActionChip(
+                        label: Text(kw),
+                        backgroundColor: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.65),
+                        onPressed: () => _performSearch(kw),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 24),
         ],
-        Center(
+        GlassContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          borderRadius: 22,
           child: Column(
             children: [
               Icon(
                 Icons.phone_iphone_rounded,
-                size: 52,
-                color: theme.colorScheme.primary.withValues(alpha: 0.4),
+                size: 48,
+                color: theme.colorScheme.primary.withValues(alpha: 0.75),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
-                '已启用手机内置多源直连引擎（无需绑定电脑）',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                '手机内置多源直连引擎已就绪',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                '直接输入关键词即可并发搜索夸克 / 阿里 / 百度 / UC / 迅雷等资源',
+                '无需绑定电脑，直接输入关键词即可并发搜索\n夸克 / 阿里 / 百度 / UC / 迅雷等全网资源',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.45,
                 ),
               ),
             ],

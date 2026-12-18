@@ -9,6 +9,7 @@ import 'services/local_db_service.dart';
 import 'services/pansou_service.dart';
 import 'services/settings_service.dart';
 import 'services/transfer/transfer_manager.dart';
+import 'widgets/glass_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,16 +26,26 @@ class PanCollectorApp extends StatelessWidget {
       title: '云盘搜藏',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: Colors.transparent,
         useMaterial3: true,
         appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
           scrolledUnderElevation: 0,
         ),
       ),
       darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: Colors.transparent,
         useMaterial3: true,
         appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
           scrolledUnderElevation: 0,
         ),
       ),
@@ -109,41 +120,45 @@ class _HomeShellState extends State<HomeShell> {
       ),
     ];
 
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) {
-          setState(() {
-            _currentIndex = idx;
-            _refreshTick++;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search_rounded),
-            label: '搜索',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bookmarks_outlined),
-            selectedIcon: Icon(Icons.bookmarks_rounded),
-            label: '资源库',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.cloud_download_outlined),
-            selectedIcon: Icon(Icons.cloud_download_rounded),
-            label: '转存',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: '设置',
-          ),
-        ],
+    return AuroraBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        body: IndexedStack(
+          index: _currentIndex,
+          children: pages,
+        ),
+        bottomNavigationBar: GlassBottomNavBar(
+          currentIndex: _currentIndex,
+          onTap: (idx) {
+            setState(() {
+              _currentIndex = idx;
+              _refreshTick++;
+            });
+          },
+          items: const [
+            (
+              icon: Icons.search_outlined,
+              activeIcon: Icons.search_rounded,
+              label: '搜索',
+            ),
+            (
+              icon: Icons.bookmarks_outlined,
+              activeIcon: Icons.bookmarks_rounded,
+              label: '资源库',
+            ),
+            (
+              icon: Icons.cloud_download_outlined,
+              activeIcon: Icons.cloud_download_rounded,
+              label: '转存',
+            ),
+            (
+              icon: Icons.settings_outlined,
+              activeIcon: Icons.settings_rounded,
+              label: '设置',
+            ),
+          ],
+        ),
       ),
     );
   }
