@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/cloud_drive_type.dart';
@@ -195,13 +196,136 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
+  Widget _buildSearchHeader(ThemeData theme) {
+    return Column(
+      children: [
+        // 液态玻璃胶囊搜索栏
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: GlassContainer(
+            borderRadius: 30,
+            blurSigma: 26,
+            padding: const EdgeInsets.fromLTRB(14, 5, 6, 5),
+            child: Row(
+              children: [
+                Icon(CupertinoIcons.search, size: 19, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    decoration: const InputDecoration(
+                      hintText: '搜影视、软件、游戏、电子书、音乐、课程...',
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _performSearch(),
+                  ),
+                ),
+                if (_searchCtrl.text.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.clear_circled_solid, size: 18),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() {});
+                    },
+                  ),
+                LiquidButton(
+                  primary: true,
+                  borderRadius: 22,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  onPressed: () {
+                    if (_loading) {
+                      _searchSub?.cancel();
+                      setState(() => _loading = false);
+                    } else {
+                      _performSearch();
+                    }
+                  },
+                  child: Text(_loading ? '停止' : '搜索'),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // 液态玻璃网盘筛选胶囊条
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: LiquidPillChip(
+                  label: '全部网盘',
+                  selected: _selectedDrive == null,
+                  onTap: () {
+                    setState(() => _selectedDrive = null);
+                    if (_searchCtrl.text.trim().isNotEmpty) _performSearch();
+                  },
+                ),
+              ),
+              for (final drive in _filterDrives)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: LiquidPillChip(
+                    label: drive.shortLabel,
+                    selected: _selectedDrive == drive,
+                    onTap: () {
+                      setState(() => _selectedDrive = _selectedDrive == drive ? null : drive);
+                      if (_searchCtrl.text.trim().isNotEmpty) _performSearch();
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // 实时流式深挖液态进度胶囊
+        if (_loading && _totalSources > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+            child: GlassContainer(
+              borderRadius: 16,
+              blurSigma: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  const CupertinoActivityIndicator(radius: 8),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      '正在深挖全网资源 ($_completedSources/$_totalSources 源) · 已汇总 ${_results.length} 条',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final topPad = liquidTopInset(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: '云盘聚合搜索',
         actions: [
@@ -209,266 +333,160 @@ class _SearchPageState extends State<SearchPage> {
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Center(
-                child: Text(
-                  '共 ${_results.length} 条',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
+                child: GlassContainer(
+                  borderRadius: 14,
+                  blurSigma: 12,
+                  showTopGloss: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  child: Text(
+                    '共 ${_results.length} 条',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
             ),
         ],
       ),
-      body: Column(
-        children: [
-          // 毛玻璃搜索栏
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-            child: GlassContainer(
-              borderRadius: 28,
-              blurSigma: 20,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      decoration: const InputDecoration(
-                        hintText: '搜影视、软件、游戏、电子书、音乐、课程...',
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) => _performSearch(),
-                    ),
-                  ),
-                  if (_searchCtrl.text.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() {});
-                      },
-                    ),
-                  FilledButton(
-                    onPressed: () {
-                      if (_loading) {
-                        _searchSub?.cancel();
-                        setState(() => _loading = false);
-                      } else {
-                        _performSearch();
-                      }
-                    },
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    ),
-                    child: Text(_loading ? '停止' : '搜索'),
-                  ),
-                ],
-              ),
-            ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.only(top: topPad),
+            sliver: SliverToBoxAdapter(child: _buildSearchHeader(theme)),
           ),
-
-          // 半透明网盘筛选栏
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    label: const Text('全部网盘'),
-                    selected: _selectedDrive == null,
-                    backgroundColor: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.white.withValues(alpha: 0.55),
-                    onSelected: (_) {
-                      setState(() => _selectedDrive = null);
-                      if (_searchCtrl.text.trim().isNotEmpty) _performSearch();
-                    },
+          if (_loading && _results.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 90),
+                  child: GlassContainer(
+                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+                    borderRadius: 24,
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CupertinoActivityIndicator(radius: 14),
+                        SizedBox(height: 12),
+                        Text('正在并发深挖 40+ 网盘资源源...', style: TextStyle(fontSize: 13)),
+                      ],
+                    ),
                   ),
                 ),
-                for (final drive in _filterDrives)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
-                      label: Text(drive.shortLabel),
-                      selected: _selectedDrive == drive,
-                      backgroundColor: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.white.withValues(alpha: 0.55),
-                      onSelected: (selected) {
-                        setState(() => _selectedDrive = selected ? drive : null);
-                        if (_searchCtrl.text.trim().isNotEmpty) _performSearch();
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-
-          // 流式深挖实时进度提示条（即使已经有首批结果，仍提示后台在继续深挖更多源）
-          if (_loading && _totalSources > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
-              child: GlassContainer(
-                borderRadius: 12,
-                blurSigma: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 13,
-                      height: 13,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '正在深挖全网资源 ($_completedSources/$_totalSources 源) · 已汇总 ${_results.length} 条',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
+              ),
+            )
+          else if (_results.isEmpty)
+            SliverToBoxAdapter(child: _buildEmptyOrHistory(theme))
+          else
+            SliverPadding(
+              padding: const EdgeInsets.only(bottom: 115),
+              sliver: SliverList.builder(
+                itemCount: _results.length,
+                itemBuilder: (context, index) {
+                  final item = _results[index];
+                  return ResourceCard(
+                    resource: item,
+                    isCollected: _collectedUrls.contains(item.normalizedUrl),
+                    isTransferring: _transferringUrls.contains(item.normalizedUrl),
+                    onCollect: () => _collect(item),
+                    onTransfer: () => _transfer(item),
+                  );
+                },
               ),
             ),
-
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-            ),
-
-          Expanded(
-            child: _loading && _results.isEmpty
-                ? Center(
-                    child: GlassContainer(
-                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
-                      borderRadius: 20,
-                      child: const Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 12),
-                          Text('正在并发深挖 40+ 网盘资源源...', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                  )
-                : _results.isEmpty
-                    ? _buildEmptyOrHistory(theme, isDark)
-                    : ListView.builder(
-                        padding: const EdgeInsets.only(top: 6, bottom: 110),
-                        itemCount: _results.length,
-                        itemBuilder: (context, index) {
-                          final item = _results[index];
-                          return ResourceCard(
-                            resource: item,
-                            isCollected: _collectedUrls.contains(item.normalizedUrl),
-                            isTransferring: _transferringUrls.contains(item.normalizedUrl),
-                            onCollect: () => _collect(item),
-                            onTransfer: () => _transfer(item),
-                          );
-                        },
-                      ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildEmptyOrHistory(ThemeData theme, bool isDark) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
-      children: [
-        if (_hasSearched && _error == null)
-          GlassContainer(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(14),
-            borderRadius: 16,
-            child: const Text(
-              '未找到匹配结果，建议换个更简短的核心词（去掉“全集/第几季”等修饰），或切换上方网盘筛选为「全部网盘」重试。',
-              style: TextStyle(fontSize: 13),
+  Widget _buildEmptyOrHistory(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 115),
+      child: Column(
+        children: [
+          if (_hasSearched && _error == null)
+            GlassContainer(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(16),
+              borderRadius: 20,
+              child: const Text(
+                '未找到匹配结果，建议换个更简短的核心词（去掉“全集/第几季”等修饰），或切换上方网盘筛选为「全部网盘」重试。',
+                style: TextStyle(fontSize: 13),
+              ),
             ),
-          ),
-        if (_history.isNotEmpty) ...[
-          GlassContainer(
-            margin: const EdgeInsets.only(bottom: 18),
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-            borderRadius: 18,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      '最近搜索',
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () async {
-                        await widget.settingsService.clearSearchHistory();
-                        if (mounted) setState(() => _history = []);
-                      },
-                      child: const Text('清空', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final kw in _history)
-                      ActionChip(
-                        label: Text(kw),
-                        backgroundColor: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.65),
-                        onPressed: () => _performSearch(kw),
+          if (_history.isNotEmpty)
+            GlassContainer(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              borderRadius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '最近搜索',
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                  ],
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () async {
+                          await widget.settingsService.clearSearchHistory();
+                          if (mounted) setState(() => _history = []);
+                        },
+                        child: const Text('清空', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final kw in _history)
+                        LiquidPillChip(
+                          label: kw,
+                          selected: false,
+                          onTap: () => _performSearch(kw),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          GlassContainer(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+            borderRadius: 26,
+            child: Column(
+              children: [
+                Icon(
+                  CupertinoIcons.sparkles,
+                  size: 46,
+                  color: theme.colorScheme.primary.withValues(alpha: 0.82),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '全品类 40+ 多源深挖引擎已就绪',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '已内置 10 大直连资源引擎（支持多页深挖）+ 24 个全领域频道\n涵盖影视、软件、PC游戏、电子书、无损音乐与学习课程',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
                 ),
               ],
             ),
           ),
         ],
-        GlassContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-          borderRadius: 22,
-          child: Column(
-            children: [
-              Icon(
-                Icons.travel_explore_rounded,
-                size: 48,
-                color: theme.colorScheme.primary.withValues(alpha: 0.78),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '全品类 40+ 多源深挖引擎已就绪',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '已内置 10 大直连资源引擎（支持多页深挖）+ 24 个全领域频道\n涵盖影视、软件、PC游戏、电子书、无损音乐与学习课程',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'pages/library_page.dart';
@@ -21,7 +22,7 @@ class PanCollectorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF2563EB);
+    const seed = Color(0xFF007AFF); // iOS System Blue
     return MaterialApp(
       title: '云盘搜藏',
       debugShowCheckedModeBanner: false,
@@ -138,23 +139,23 @@ class _HomeShellState extends State<HomeShell> {
           },
           items: const [
             (
-              icon: Icons.search_outlined,
-              activeIcon: Icons.search_rounded,
+              icon: CupertinoIcons.search,
+              activeIcon: CupertinoIcons.search,
               label: '搜索',
             ),
             (
-              icon: Icons.bookmarks_outlined,
-              activeIcon: Icons.bookmarks_rounded,
+              icon: CupertinoIcons.bookmark,
+              activeIcon: CupertinoIcons.bookmark_fill,
               label: '资源库',
             ),
             (
-              icon: Icons.cloud_download_outlined,
-              activeIcon: Icons.cloud_download_rounded,
+              icon: CupertinoIcons.cloud_download,
+              activeIcon: CupertinoIcons.cloud_download_fill,
               label: '转存',
             ),
             (
-              icon: Icons.settings_outlined,
-              activeIcon: Icons.settings_rounded,
+              icon: CupertinoIcons.gear_alt,
+              activeIcon: CupertinoIcons.gear_alt_fill,
               label: '设置',
             ),
           ],

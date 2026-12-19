@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/cloud_drive_type.dart';
@@ -192,9 +193,11 @@ class _LibraryPageState extends State<LibraryPage> {
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: LiquidButton(
+                primary: true,
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('保存修改'),
+                child: const Center(child: Text('保存修改')),
               ),
             ),
           ],
@@ -238,13 +241,99 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
+  Widget _buildHeader(ThemeData theme) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: GlassContainer(
+            borderRadius: 28,
+            blurSigma: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              children: [
+                Icon(CupertinoIcons.slider_horizontal_3, size: 18, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _filterCtrl,
+                    decoration: const InputDecoration(
+                      hintText: '在收藏库中筛选标题、标签、备注...',
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                    onChanged: (_) => _reload(),
+                  ),
+                ),
+                if (_filterCtrl.text.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.clear_circled_solid, size: 18),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      _filterCtrl.clear();
+                      _reload();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            children: [
+              for (final cat in _categories)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: LiquidPillChip(
+                    label: cat,
+                    selected: _selectedCategory == cat,
+                    onTap: () {
+                      setState(() => _selectedCategory = cat);
+                      _reload();
+                    },
+                  ),
+                ),
+              const VerticalDivider(width: 14, indent: 8, endIndent: 8),
+              for (final st in LinkStatus.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: LiquidPillChip(
+                    label: st.label,
+                    selected: _selectedStatus == st,
+                    onTap: () {
+                      setState(() => _selectedStatus = _selectedStatus == st ? null : st);
+                      _reload();
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (_batchChecking)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+            child: LinearProgressIndicator(
+              value: _items.isEmpty ? null : _checkedCount / _items.length,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final topPad = liquidTopInset(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: '本地资源库 (${_items.length})',
         actions: [
@@ -252,14 +341,11 @@ class _LibraryPageState extends State<LibraryPage> {
             tooltip: '批量检测有效性',
             onPressed: _batchChecking ? null : _batchCheckAll,
             icon: _batchChecking
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.fact_check_outlined),
+                ? const CupertinoActivityIndicator(radius: 9)
+                : const Icon(CupertinoIcons.checkmark_shield, size: 22),
           ),
           PopupMenuButton<String>(
+            icon: const Icon(CupertinoIcons.ellipsis_circle, size: 22),
             onSelected: (v) {
               if (v == 'clean_invalid') _cleanInvalid();
             },
@@ -269,158 +355,88 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // 毛玻璃筛选框
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-            child: GlassContainer(
-              borderRadius: 24,
-              blurSigma: 18,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              child: Row(
-                children: [
-                  Icon(Icons.filter_list_rounded, size: 20, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _filterCtrl,
-                      decoration: const InputDecoration(
-                        hintText: '在收藏库中筛选标题、标签、备注...',
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                      onChanged: (_) => _reload(),
-                    ),
-                  ),
-                  if (_filterCtrl.text.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        _filterCtrl.clear();
-                        _reload();
-                      },
-                    ),
-                ],
-              ),
-            ),
+      body: RefreshIndicator(
+        edgeOffset: topPad,
+        onRefresh: _reload,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
           ),
-
-          SizedBox(
-            height: 38,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              children: [
-                for (final cat in _categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(cat),
-                      selected: _selectedCategory == cat,
-                      backgroundColor: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.white.withValues(alpha: 0.55),
-                      onSelected: (_) {
-                        setState(() => _selectedCategory = cat);
-                        _reload();
-                      },
-                    ),
-                  ),
-                const VerticalDivider(width: 16, indent: 8, endIndent: 8),
-                for (final st in LinkStatus.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
-                      label: Text(st.label),
-                      selected: _selectedStatus == st,
-                      backgroundColor: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.white.withValues(alpha: 0.55),
-                      onSelected: (s) {
-                        setState(() => _selectedStatus = s ? st : null);
-                        _reload();
-                      },
-                    ),
-                  ),
-              ],
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(top: topPad),
+              sliver: SliverToBoxAdapter(child: _buildHeader(theme)),
             ),
-          ),
-
-          if (_batchChecking)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
-              child: LinearProgressIndicator(
-                value: _items.isEmpty ? null : _checkedCount / _items.length,
-              ),
-            ),
-
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _items.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: GlassContainer(
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-                            borderRadius: 22,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.bookmarks_outlined,
-                                  size: 48,
-                                  color: theme.colorScheme.primary.withValues(alpha: 0.65),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  '本地资源库还是空的',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '在搜索页点击「收藏」即可保存并自动去重入库',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+            if (_loading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: CupertinoActivityIndicator(radius: 14)),
+              )
+            else if (_items.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 90),
+                    child: GlassContainer(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+                      borderRadius: 26,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            CupertinoIcons.bookmark,
+                            size: 46,
+                            color: theme.colorScheme.primary.withValues(alpha: 0.72),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            '本地资源库还是空的',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _reload,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.only(top: 6, bottom: 110),
-                          itemCount: _items.length,
-                          itemBuilder: (context, index) {
-                            final item = _items[index];
-                            return ResourceCard(
-                              resource: item,
-                              showLibraryMeta: true,
-                              isTransferring: _transferringIds.contains(item.id),
-                              onTransfer: () => _transfer(item),
-                              onEdit: () => _editMeta(item),
-                              onCheckLink: () => _checkSingle(item),
-                              onDelete: () async {
-                                if (item.id != null) {
-                                  await widget.dbService.deleteResource(item.id!);
-                                  widget.onDataChanged();
-                                  await _reload();
-                                }
-                              },
-                            );
-                          },
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '在搜索页点击「收藏」即可保存并自动去重入库',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-          ),
-        ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 115),
+                sliver: SliverList.builder(
+                  itemCount: _items.length,
+                  itemBuilder: (context, index) {
+                    final item = _items[index];
+                    return ResourceCard(
+                      resource: item,
+                      showLibraryMeta: true,
+                      isTransferring: _transferringIds.contains(item.id),
+                      onTransfer: () => _transfer(item),
+                      onEdit: () => _editMeta(item),
+                      onCheckLink: () => _checkSingle(item),
+                      onDelete: () async {
+                        if (item.id != null) {
+                          await widget.dbService.deleteResource(item.id!);
+                          widget.onDataChanged();
+                          await _reload();
+                        }
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

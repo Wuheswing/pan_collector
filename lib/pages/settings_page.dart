@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/cloud_drive_type.dart';
@@ -165,20 +166,23 @@ class _SettingsPageState extends State<SettingsPage> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: LiquidButton(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
                     onPressed: () {
                       credCtrl.clear();
                       Navigator.pop(ctx, true);
                     },
-                    child: const Text('清除凭证'),
+                    child: const Center(child: Text('清除凭证')),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 2,
-                  child: FilledButton(
+                  child: LiquidButton(
+                    primary: true,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('保存配置'),
+                    child: const Center(child: Text('保存配置')),
                   ),
                 ),
               ],
@@ -209,15 +213,20 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final topPad = liquidTopInset(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: const GlassAppBar(title: '设置与网盘账号'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 115),
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(14, topPad + 14, 14, 118),
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            padding: const EdgeInsets.only(left: 6, bottom: 8),
             child: Text(
               '搜索引擎模式',
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -225,55 +234,71 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           GlassContainer(
             padding: const EdgeInsets.all(14),
-            borderRadius: 18,
+            borderRadius: 22,
+            blurSigma: 22,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<SearchMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: SearchMode.builtin,
-                        icon: Icon(Icons.phone_iphone_rounded, size: 18),
-                        label: Text('手机内置直连'),
-                      ),
-                      ButtonSegment(
-                        value: SearchMode.pansouServer,
-                        icon: Icon(Icons.dns_outlined, size: 18),
-                        label: Text('自定义服务器'),
-                      ),
-                    ],
-                    selected: {_searchMode},
-                    onSelectionChanged: (s) async {
-                      final next = s.first;
-                      await widget.settingsService.setSearchMode(next);
-                      setState(() => _searchMode = next);
-                    },
-                  ),
+                LiquidSegmentedControl<SearchMode>(
+                  value: _searchMode,
+                  items: const [
+                    (
+                      value: SearchMode.builtin,
+                      icon: CupertinoIcons.device_phone_portrait,
+                      label: '手机内置直连',
+                    ),
+                    (
+                      value: SearchMode.pansouServer,
+                      icon: CupertinoIcons.globe,
+                      label: '自定义服务器',
+                    ),
+                  ],
+                  onChanged: (next) async {
+                    await widget.settingsService.setSearchMode(next);
+                    setState(() => _searchMode = next);
+                  },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 if (_searchMode == SearchMode.builtin) ...[
                   Text(
-                    '已内置影盘社、爱看聚合、小云搜索、美体资源、海豚搜等多个直连源，无需开启电脑或配置服务器，4G/5G/Wi-Fi 均可直接搜全网资源。',
+                    '已内置 10 大直连资源引擎（支持多页深挖）+ 24 个全领域公开频道，无需开启电脑或配置服务器，4G/5G/Wi-Fi 均可直接搜全网资源。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.4,
+                      height: 1.45,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('同时并发检索公开 TG 频道', style: TextStyle(fontSize: 14)),
-                    subtitle: const Text(
-                      '手机开启网络代理时可额外搜到最新 TG 频道资源（未开代理时自动静默跳过）',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    value: _includeTelegram,
-                    onChanged: (v) async {
-                      await widget.settingsService.setIncludeTelegram(v);
-                      setState(() => _includeTelegram = v);
-                    },
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '同时并发检索公开 TG 频道',
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '开启网络代理时可额外搜到 24 个全品类频道（无代理时自动静默跳过）',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CupertinoSwitch(
+                        activeTrackColor: theme.colorScheme.primary,
+                        value: _includeTelegram,
+                        onChanged: (v) async {
+                          await widget.settingsService.setIncludeTelegram(v);
+                          setState(() => _includeTelegram = v);
+                        },
+                      ),
+                    ],
                   ),
                 ] else ...[
                   TextField(
@@ -289,23 +314,29 @@ class _SettingsPageState extends State<SettingsPage> {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: LiquidButton(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           onPressed: _testing ? null : _testPansou,
-                          icon: _testing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.wifi_tethering_rounded, size: 18),
-                          label: const Text('测试连通性'),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (_testing)
+                                const CupertinoActivityIndicator(radius: 8)
+                              else
+                                const Icon(CupertinoIcons.wifi, size: 15),
+                              const SizedBox(width: 6),
+                              const Text('测试连通性'),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: FilledButton(
+                        child: LiquidButton(
+                          primary: true,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           onPressed: _savePansouUrl,
-                          child: const Text('保存地址'),
+                          child: const Center(child: Text('保存地址')),
                         ),
                       ),
                     ],
@@ -317,14 +348,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const SizedBox(height: 18),
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            padding: const EdgeInsets.only(left: 6, bottom: 8),
             child: Text(
               '一键转存网盘账号',
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           GlassContainer(
-            borderRadius: 18,
+            borderRadius: 22,
+            blurSigma: 22,
             child: Column(
               children: [
                 for (final type in [
@@ -346,7 +378,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
                     onTap: () => _editAccount(type),
                   ),
                   if (type != CloudDriveType.baidu)
@@ -354,8 +386,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       height: 1,
                       indent: 16,
                       color: isDark
-                          ? Colors.white.withValues(alpha: 0.10)
-                          : Colors.black.withValues(alpha: 0.06),
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.white.withValues(alpha: 0.65),
                     ),
                 ],
               ],
@@ -364,25 +396,47 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const SizedBox(height: 18),
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            padding: const EdgeInsets.only(left: 6, bottom: 8),
             child: Text(
               '收集偏好',
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           GlassContainer(
-            borderRadius: 18,
-            child: SwitchListTile(
-              title: const Text('转存成功后自动收藏入库', style: TextStyle(fontSize: 14)),
-              subtitle: const Text(
-                '一键转存成功时同步保存到本地 SQLite 资源库并标记为有效',
-                style: TextStyle(fontSize: 12),
-              ),
-              value: _autoCollect,
-              onChanged: (v) async {
-                await widget.settingsService.setAutoCollectOnTransfer(v);
-                setState(() => _autoCollect = v);
-              },
+            borderRadius: 22,
+            blurSigma: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '转存成功后自动收藏入库',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '一键转存成功时同步保存到本地 SQLite 资源库并标记为有效',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                CupertinoSwitch(
+                  activeTrackColor: theme.colorScheme.primary,
+                  value: _autoCollect,
+                  onChanged: (v) async {
+                    await widget.settingsService.setAutoCollectOnTransfer(v);
+                    setState(() => _autoCollect = v);
+                  },
+                ),
+              ],
             ),
           ),
         ],

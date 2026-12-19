@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,7 @@ class ResourceCard extends StatelessWidget {
   final VoidCallback? onDelete;
 
   Future<void> _copyLink(BuildContext context) async {
+    HapticFeedback.lightImpact();
     final text = resource.password.isEmpty
         ? resource.url
         : '${resource.url} 提取码: ${resource.password}';
@@ -51,6 +53,7 @@ class ResourceCard extends StatelessWidget {
   }
 
   Future<void> _openUrl(BuildContext context) async {
+    HapticFeedback.lightImpact();
     final uri = Uri.tryParse(resource.url);
     if (uri == null) return;
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -72,8 +75,9 @@ class ResourceCard extends StatelessWidget {
       child: GlassContainer(
         margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         padding: const EdgeInsets.all(14),
-        borderRadius: 18,
-        blurSigma: 14,
+        borderRadius: 22,
+        blurSigma: 20,
+        opacity: isDark ? 0.22 : 0.36,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -89,14 +93,14 @@ class ResourceCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.10),
-                      borderRadius: BorderRadius.circular(6),
+                      color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.26 : 0.12),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       '码: ${resource.password}',
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: theme.colorScheme.primary,
                       ),
                     ),
@@ -107,12 +111,13 @@ class ResourceCard extends StatelessWidget {
                   dateText,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 11.5,
                   ),
                 ),
                 if (showLibraryMeta && (onEdit != null || onDelete != null))
                   PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
-                    iconSize: 20,
+                    icon: const Icon(CupertinoIcons.ellipsis, size: 19),
                     onSelected: (v) {
                       if (v == 'edit') onEdit?.call();
                       if (v == 'check') onCheckLink?.call();
@@ -132,7 +137,7 @@ class ResourceCard extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 9),
             Text(
               resource.title,
               maxLines: 2,
@@ -140,15 +145,19 @@ class ResourceCard extends StatelessWidget {
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
                 height: 1.35,
+                letterSpacing: -0.1,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              resource.url,
+              resource.source.isNotEmpty
+                  ? '${resource.source} · ${resource.url}'
+                  : resource.url,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.82),
+                fontSize: 11.5,
               ),
             ),
             if (showLibraryMeta &&
@@ -162,7 +171,7 @@ class ResourceCard extends StatelessWidget {
                 children: [
                   _MiniTag(
                     label: resource.category,
-                    icon: Icons.folder_outlined,
+                    icon: CupertinoIcons.folder,
                     color: theme.colorScheme.primary,
                   ),
                   for (final t in resource.tags)
@@ -183,73 +192,78 @@ class ResourceCard extends StatelessWidget {
                 ),
               ],
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 11),
             Divider(
               height: 1,
               color: isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : Colors.black.withValues(alpha: 0.06),
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : Colors.white.withValues(alpha: 0.65),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 9),
             Row(
               children: [
                 if (onCollect != null)
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: LiquidButton(
                       onPressed: isCollected ? null : onCollect,
-                      icon: Icon(
-                        isCollected ? Icons.bookmark_added : Icons.bookmark_add_outlined,
-                        size: 16,
-                      ),
-                      label: Text(isCollected ? '已收藏' : '收藏', style: const TextStyle(fontSize: 12)),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : Colors.white.withValues(alpha: 0.45),
-                        side: BorderSide(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.16)
-                              : theme.colorScheme.primary.withValues(alpha: 0.25),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                        visualDensity: VisualDensity.compact,
+                      borderRadius: 14,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isCollected
+                                ? CupertinoIcons.bookmark_fill
+                                : CupertinoIcons.bookmark,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(isCollected ? '已收藏' : '收藏'),
+                        ],
                       ),
                     ),
                   ),
                 if (onCollect != null && onTransfer != null) const SizedBox(width: 8),
                 if (onTransfer != null)
                   Expanded(
-                    child: FilledButton.tonalIcon(
+                    child: LiquidButton(
+                      primary: resource.driveType.supportsDirectTransfer,
                       onPressed: isTransferring ? null : onTransfer,
-                      icon: isTransferring
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                      borderRadius: 14,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (isTransferring)
+                            const SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : const Icon(Icons.cloud_download_outlined, size: 16),
-                      label: Text(
-                        resource.driveType.supportsDirectTransfer ? '一键转存' : '转存',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                        visualDensity: VisualDensity.compact,
+                          else
+                            const Icon(CupertinoIcons.cloud_download, size: 15),
+                          const SizedBox(width: 5),
+                          Text(
+                            resource.driveType.supportsDirectTransfer ? '一键转存' : '转存',
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: '复制链接',
+                const SizedBox(width: 6),
+                LiquidButton(
                   onPressed: () => _copyLink(context),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(8),
+                  borderRadius: 12,
+                  child: const Icon(CupertinoIcons.doc_on_doc, size: 15),
                 ),
-                IconButton(
-                  tooltip: '外部打开',
+                const SizedBox(width: 6),
+                LiquidButton(
                   onPressed: () => _openUrl(context),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(8),
+                  borderRadius: 12,
+                  child: const Icon(CupertinoIcons.arrow_up_right_square, size: 15),
                 ),
               ],
             ),
@@ -270,9 +284,9 @@ class _MiniTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -284,7 +298,7 @@ class _MiniTag extends StatelessWidget {
           ],
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
           ),
         ],
       ),

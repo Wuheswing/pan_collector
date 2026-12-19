@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -85,8 +86,11 @@ class _TransferPageState extends State<TransferPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final topPad = liquidTopInset(context);
+
     return Scaffold(
       backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: '转存记录',
         actions: [
@@ -97,26 +101,26 @@ class _TransferPageState extends State<TransferPage> {
                 await widget.dbService.clearTransferRecords();
                 await _reload();
               },
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const Icon(CupertinoIcons.trash, size: 20),
             ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CupertinoActivityIndicator(radius: 14))
           : _records.isEmpty
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 90),
                     child: GlassContainer(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-                      borderRadius: 22,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+                      borderRadius: 26,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.cloud_done_outlined,
-                            size: 48,
-                            color: theme.colorScheme.primary.withValues(alpha: 0.65),
+                            CupertinoIcons.cloud_download,
+                            size: 46,
+                            color: theme.colorScheme.primary.withValues(alpha: 0.72),
                           ),
                           const SizedBox(height: 10),
                           Text(
@@ -139,31 +143,35 @@ class _TransferPageState extends State<TransferPage> {
                   ),
                 )
               : RefreshIndicator(
+                  edgeOffset: topPad,
                   onRefresh: _reload,
                   child: ListView.builder(
-                    padding: const EdgeInsets.only(top: 10, bottom: 110),
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.only(top: topPad + 10, bottom: 115),
                     itemCount: _records.length,
                     itemBuilder: (context, index) {
                       final r = _records[index];
                       final (color, icon) = switch (r.status) {
                         TransferStatus.success => (
                             const Color(0xFF16A34A),
-                            Icons.check_circle_rounded,
+                            CupertinoIcons.check_mark_circled_solid,
                           ),
                         TransferStatus.failed => (
                             const Color(0xFFDC2626),
-                            Icons.error_rounded,
+                            CupertinoIcons.exclamationmark_circle_fill,
                           ),
                         TransferStatus.pending => (
                             Colors.orange,
-                            Icons.hourglass_top_rounded,
+                            CupertinoIcons.time_solid,
                           ),
                       };
 
                       return GlassContainer(
-                        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                        borderRadius: 16,
-                        blurSigma: 14,
+                        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        borderRadius: 20,
+                        blurSigma: 20,
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -214,16 +222,13 @@ class _TransferPageState extends State<TransferPage> {
                             ),
                           ),
                           trailing: r.status == TransferStatus.failed
-                              ? IconButton(
-                                  tooltip: '重试',
+                              ? LiquidButton(
+                                  padding: const EdgeInsets.all(8),
+                                  borderRadius: 12,
                                   onPressed: _retryingIds.contains(r.id) ? null : () => _retry(r),
-                                  icon: _retryingIds.contains(r.id)
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.refresh_rounded),
+                                  child: _retryingIds.contains(r.id)
+                                      ? const CupertinoActivityIndicator(radius: 8)
+                                      : const Icon(CupertinoIcons.refresh, size: 16),
                                 )
                               : null,
                         ),
