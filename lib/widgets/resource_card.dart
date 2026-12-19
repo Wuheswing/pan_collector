@@ -15,6 +15,9 @@ class ResourceCard extends StatelessWidget {
     this.isCollected = false,
     this.showLibraryMeta = false,
     this.isTransferring = false,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onToggleSelect,
     this.onCollect,
     this.onTransfer,
     this.onEdit,
@@ -26,6 +29,9 @@ class ResourceCard extends StatelessWidget {
   final bool isCollected;
   final bool showLibraryMeta;
   final bool isTransferring;
+  final bool selectionMode;
+  final bool isSelected;
+  final VoidCallback? onToggleSelect;
   final VoidCallback? onCollect;
   final VoidCallback? onTransfer;
   final VoidCallback? onEdit;
@@ -72,202 +78,222 @@ class ResourceCard extends StatelessWidget {
         .format(resource.publishedAt ?? resource.collectedAt);
 
     return RepaintBoundary(
-      child: GlassContainer(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        padding: const EdgeInsets.all(14),
-        borderRadius: 22,
-        blurSigma: 20,
-        opacity: isDark ? 0.22 : 0.36,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                DriveBadge(type: resource.driveType),
-                if (showLibraryMeta) ...[
-                  const SizedBox(width: 6),
-                  LinkStatusBadge(status: resource.linkStatus),
-                ],
-                if (resource.password.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.26 : 0.12),
-                      borderRadius: BorderRadius.circular(8),
+      child: GestureDetector(
+        onTap: selectionMode ? onToggleSelect : null,
+        child: GlassContainer(
+          margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.all(14),
+          borderRadius: 22,
+          blurSigma: 20,
+          tintColor: isSelected ? theme.colorScheme.primary : null,
+          opacity: isSelected ? (isDark ? 0.34 : 0.24) : (isDark ? 0.22 : 0.36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (selectionMode) ...[
+                    Icon(
+                      isSelected
+                          ? CupertinoIcons.check_mark_circled_solid
+                          : CupertinoIcons.circle,
+                      size: 21,
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
                     ),
-                    child: Text(
-                      '码: ${resource.password}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.primary,
+                    const SizedBox(width: 8),
+                  ],
+                  DriveBadge(type: resource.driveType),
+                  if (showLibraryMeta) ...[
+                    const SizedBox(width: 6),
+                    LinkStatusBadge(status: resource.linkStatus),
+                  ],
+                  if (resource.password.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.26 : 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '码: ${resource.password}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                     ),
+                  ],
+                  const Spacer(),
+                  Text(
+                    dateText,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 11.5,
+                    ),
                   ),
-                ],
-                const Spacer(),
-                Text(
-                  dateText,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: 11.5,
-                  ),
-                ),
-                if (showLibraryMeta && (onEdit != null || onDelete != null))
-                  PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(CupertinoIcons.ellipsis, size: 19),
-                    onSelected: (v) {
-                      if (v == 'edit') onEdit?.call();
-                      if (v == 'check') onCheckLink?.call();
-                      if (v == 'delete') onDelete?.call();
-                    },
-                    itemBuilder: (_) => [
-                      if (onEdit != null)
-                        const PopupMenuItem(value: 'edit', child: Text('编辑分类 / 标签 / 备注')),
-                      if (onCheckLink != null)
-                        const PopupMenuItem(value: 'check', child: Text('检测链接有效性')),
-                      if (onDelete != null)
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('删除收藏', style: TextStyle(color: Colors.red)),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 9),
-            Text(
-              resource.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                height: 1.35,
-                letterSpacing: -0.1,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              resource.source.isNotEmpty
-                  ? '${resource.source} · ${resource.url}'
-                  : resource.url,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.82),
-                fontSize: 11.5,
-              ),
-            ),
-            if (showLibraryMeta &&
-                (resource.category.isNotEmpty ||
-                    resource.tags.isNotEmpty ||
-                    resource.note.isNotEmpty)) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _MiniTag(
-                    label: resource.category,
-                    icon: CupertinoIcons.folder,
-                    color: theme.colorScheme.primary,
-                  ),
-                  for (final t in resource.tags)
-                    _MiniTag(
-                      label: '#$t',
-                      color: theme.colorScheme.tertiary,
+                  if (showLibraryMeta &&
+                      !selectionMode &&
+                      (onEdit != null || onDelete != null))
+                    PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(CupertinoIcons.ellipsis, size: 19),
+                      onSelected: (v) {
+                        if (v == 'edit') onEdit?.call();
+                        if (v == 'check') onCheckLink?.call();
+                        if (v == 'delete') onDelete?.call();
+                      },
+                      itemBuilder: (_) => [
+                        if (onEdit != null)
+                          const PopupMenuItem(value: 'edit', child: Text('编辑分类 / 标签 / 备注')),
+                        if (onCheckLink != null)
+                          const PopupMenuItem(value: 'check', child: Text('检测链接有效性')),
+                        if (onDelete != null)
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('删除收藏', style: TextStyle(color: Colors.red)),
+                          ),
+                      ],
                     ),
                 ],
               ),
-              if (resource.note.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  '备注：${resource.note}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
+              const SizedBox(height: 9),
+              Text(
+                resource.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  height: 1.35,
+                  letterSpacing: -0.1,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                resource.source.isNotEmpty
+                    ? '${resource.source} · ${resource.url}'
+                    : resource.url,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.82),
+                  fontSize: 11.5,
+                ),
+              ),
+              if (showLibraryMeta &&
+                  (resource.category.isNotEmpty ||
+                      resource.tags.isNotEmpty ||
+                      resource.note.isNotEmpty)) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _MiniTag(
+                      label: resource.category,
+                      icon: CupertinoIcons.folder,
+                      color: theme.colorScheme.primary,
+                    ),
+                    for (final t in resource.tags)
+                      _MiniTag(
+                        label: '#$t',
+                        color: theme.colorScheme.tertiary,
+                      ),
+                  ],
+                ),
+                if (resource.note.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '备注：${resource.note}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
+                ],
+              ],
+              if (!selectionMode) ...[
+                const SizedBox(height: 11),
+                Divider(
+                  height: 1,
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : Colors.white.withValues(alpha: 0.65),
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    if (onCollect != null)
+                      Expanded(
+                        child: LiquidButton(
+                          onPressed: isCollected ? null : onCollect,
+                          borderRadius: 14,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isCollected
+                                    ? CupertinoIcons.bookmark_fill
+                                    : CupertinoIcons.bookmark,
+                                size: 14,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(isCollected ? '已收藏' : '收藏'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (onCollect != null && onTransfer != null) const SizedBox(width: 8),
+                    if (onTransfer != null)
+                      Expanded(
+                        child: LiquidButton(
+                          primary: resource.driveType.supportsDirectTransfer,
+                          onPressed: isTransferring ? null : onTransfer,
+                          borderRadius: 14,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (isTransferring)
+                                const SizedBox(
+                                  width: 13,
+                                  height: 13,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              else
+                                const Icon(CupertinoIcons.cloud_download, size: 15),
+                              const SizedBox(width: 5),
+                              Text(
+                                resource.driveType.supportsDirectTransfer ? '一键转存' : '转存',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    LiquidButton(
+                      onPressed: () => _copyLink(context),
+                      padding: const EdgeInsets.all(8),
+                      borderRadius: 12,
+                      child: const Icon(CupertinoIcons.doc_on_doc, size: 15),
+                    ),
+                    const SizedBox(width: 6),
+                    LiquidButton(
+                      onPressed: () => _openUrl(context),
+                      padding: const EdgeInsets.all(8),
+                      borderRadius: 12,
+                      child: const Icon(CupertinoIcons.arrow_up_right_square, size: 15),
+                    ),
+                  ],
                 ),
               ],
             ],
-            const SizedBox(height: 11),
-            Divider(
-              height: 1,
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.white.withValues(alpha: 0.65),
-            ),
-            const SizedBox(height: 9),
-            Row(
-              children: [
-                if (onCollect != null)
-                  Expanded(
-                    child: LiquidButton(
-                      onPressed: isCollected ? null : onCollect,
-                      borderRadius: 14,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            isCollected
-                                ? CupertinoIcons.bookmark_fill
-                                : CupertinoIcons.bookmark,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(isCollected ? '已收藏' : '收藏'),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (onCollect != null && onTransfer != null) const SizedBox(width: 8),
-                if (onTransfer != null)
-                  Expanded(
-                    child: LiquidButton(
-                      primary: resource.driveType.supportsDirectTransfer,
-                      onPressed: isTransferring ? null : onTransfer,
-                      borderRadius: 14,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (isTransferring)
-                            const SizedBox(
-                              width: 13,
-                              height: 13,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          else
-                            const Icon(CupertinoIcons.cloud_download, size: 15),
-                          const SizedBox(width: 5),
-                          Text(
-                            resource.driveType.supportsDirectTransfer ? '一键转存' : '转存',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                LiquidButton(
-                  onPressed: () => _copyLink(context),
-                  padding: const EdgeInsets.all(8),
-                  borderRadius: 12,
-                  child: const Icon(CupertinoIcons.doc_on_doc, size: 15),
-                ),
-                const SizedBox(width: 6),
-                LiquidButton(
-                  onPressed: () => _openUrl(context),
-                  padding: const EdgeInsets.all(8),
-                  borderRadius: 12,
-                  child: const Icon(CupertinoIcons.arrow_up_right_square, size: 15),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

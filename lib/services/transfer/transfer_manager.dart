@@ -1,4 +1,5 @@
 import '../../models/cloud_drive_type.dart';
+import '../../models/drive_account.dart';
 import '../../models/pan_resource.dart';
 import '../../models/transfer_record.dart';
 import '../local_db_service.dart';
@@ -6,7 +7,10 @@ import '../settings_service.dart';
 import 'aliyun_adapter.dart';
 import 'baidu_adapter.dart';
 import 'cloud_drive_adapter.dart';
+import 'pan123_adapter.dart';
 import 'quark_adapter.dart';
+import 'uc_adapter.dart';
+import 'xunlei_adapter.dart';
 
 class TransferManager {
   TransferManager({
@@ -18,11 +22,31 @@ class TransferManager {
               CloudDriveType.quark: QuarkDriveAdapter(),
               CloudDriveType.aliyun: AliyunDriveAdapter(),
               CloudDriveType.baidu: BaiduDriveAdapter(),
+              CloudDriveType.uc: UcDriveAdapter(),
+              CloudDriveType.pan123: Pan123DriveAdapter(),
+              CloudDriveType.xunlei: XunleiDriveAdapter(),
             };
 
   final SettingsService settingsService;
   final LocalDbService dbService;
   final Map<CloudDriveType, CloudDriveAdapter> _adapters;
+
+  Future<List<CloudFolder>> listFolders({
+    required CloudDriveType driveType,
+    required DriveAccountConfig account,
+    String parentId = '0',
+    String parentPath = '/',
+  }) async {
+    final adapter = _adapters[driveType];
+    if (adapter == null) {
+      throw Exception('暂不支持浏览 ${driveType.label} 目录');
+    }
+    return adapter.listFolders(
+      account: account,
+      parentId: parentId,
+      parentPath: parentPath,
+    );
+  }
 
   Future<TransferResult> transferResource(PanResource resource) async {
     final adapter = _adapters[resource.driveType];

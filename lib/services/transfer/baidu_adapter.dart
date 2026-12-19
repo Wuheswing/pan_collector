@@ -147,4 +147,47 @@ class BaiduDriveAdapter implements CloudDriveAdapter {
       return TransferResult(success: false, message: '百度网盘转存异常：$e');
     }
   }
+
+  @override
+  Future<List<CloudFolder>> listFolders({
+    required DriveAccountConfig account,
+    String parentId = '0',
+    String parentPath = '/',
+  }) async {
+    final dir = parentPath.trim().isEmpty ? '/' : parentPath.trim();
+    final resp = await _dio.get<dynamic>(
+      'https://pan.baidu.com/api/list',
+      queryParameters: {
+        'dir': dir,
+        'folder': '1',
+        'order': 'name',
+        'num': '100',
+        'page': '1',
+        'web': '1',
+        'app_id': '250528',
+      },
+      options: Options(
+        headers: {
+          'Cookie': account.credential.trim(),
+          'Referer': 'https://pan.baidu.com/disk/main',
+          'User-Agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        },
+      ),
+    );
+    final body = resp.data is String ? jsonDecode(resp.data as String) : resp.data;
+    if (body is! Map<String, dynamic> || body['errno'] != 0) {
+      throw Exception('读取百度网盘目录失败，请检查 Cookie 中的 BDUSS/STOKEN');
+    }
+    final list = (body['list'] as List?) ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .where((e) => e['isdir'] == 1)
+        .map((e) {
+          final path = (e['path'] ?? '/').toString();
+          final name = (e['server_filename'] ?? path.split('/').last).toString();
+          return CloudFolder(id: path, name: name, path: path);
+        })
+        .toList();
+  }
 }

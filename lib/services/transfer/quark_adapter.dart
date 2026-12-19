@@ -175,4 +175,45 @@ class QuarkDriveAdapter implements CloudDriveAdapter {
       return TransferResult(success: false, message: '夸克转存异常：$e');
     }
   }
+
+  @override
+  Future<List<CloudFolder>> listFolders({
+    required DriveAccountConfig account,
+    String parentId = '0',
+    String parentPath = '/',
+  }) async {
+    final fid = parentId.trim().isEmpty ? '0' : parentId.trim();
+    final resp = await _dio.get<dynamic>(
+      'https://drive-pc.quark.cn/1/clouddrive/file/sort',
+      queryParameters: {
+        'pr': 'ucpro',
+        'fr': 'pc',
+        'pdir_fid': fid,
+        '_page': '1',
+        '_size': '100',
+        '_fetch_total': '1',
+        '_sort': 'file_type:asc,updated_at:desc',
+      },
+      options: Options(headers: _headers(account.credential)),
+    );
+    final body = resp.data;
+    if (body is! Map<String, dynamic> || body['code'] != 0) {
+      throw Exception(body is Map ? (body['message'] ?? '读取目录失败，请检查 Cookie') : '读取夸克目录失败');
+    }
+    final list = (body['data']?['list'] as List?) ?? const [];
+    final prefix = parentPath == '/' ? '' : parentPath;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .where((e) => e['dir'] == true || e['file_type'] == 0)
+        .map((e) {
+          final name = (e['file_name'] ?? '未命名目录').toString();
+          return CloudFolder(
+            id: (e['fid'] ?? '').toString(),
+            name: name,
+            path: '$prefix/$name',
+          );
+        })
+        .where((f) => f.id.isNotEmpty)
+        .toList();
+  }
 }

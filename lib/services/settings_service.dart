@@ -123,13 +123,8 @@ class SettingsService {
   }
 
   Future<Map<CloudDriveType, DriveAccountConfig>> getSupportedAccounts() async {
-    final types = [
-      CloudDriveType.quark,
-      CloudDriveType.aliyun,
-      CloudDriveType.baidu,
-    ];
     final result = <CloudDriveType, DriveAccountConfig>{};
-    for (final t in types) {
+    for (final t in CloudDriveType.transferableDrives) {
       result[t] = await getAccount(t);
     }
     return result;

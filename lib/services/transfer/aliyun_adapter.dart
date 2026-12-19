@@ -146,4 +146,61 @@ class AliyunDriveAdapter implements CloudDriveAdapter {
       return TransferResult(success: false, message: '阿里云盘转存异常：$e');
     }
   }
+
+  @override
+  Future<List<CloudFolder>> listFolders({
+    required DriveAccountConfig account,
+    String parentId = 'root',
+    String parentPath = '/',
+  }) async {
+    final authResp = await _dio.post<dynamic>(
+      'https://auth.aliyundrive.com/v2/account/token',
+      data: {
+        'grant_type': 'refresh_token',
+        'refresh_token': account.credential.trim(),
+      },
+    );
+    final authData = authResp.data;
+    if (authResp.statusCode != 200 ||
+        authData is! Map<String, dynamic> ||
+        (authData['access_token'] ?? '').toString().isEmpty) {
+      throw Exception('阿里云盘 Refresh Token 无效或已过期');
+    }
+    final accessToken = authData['access_token'].toString();
+    final driveId =
+        (authData['resource_drive_id'] ?? authData['default_drive_id'] ?? '').toString();
+    final pid = (parentId.trim().isEmpty || parentId == '0') ? 'root' : parentId.trim();
+
+    final listResp = await _dio.post<dynamic>(
+      'https://api.aliyundrive.com/adrive/v3/file/list',
+      data: {
+        'drive_id': driveId,
+        'parent_file_id': pid,
+        'limit': 100,
+        'type': 'folder',
+        'order_by': 'name',
+        'order_direction': 'ASC',
+      },
+      options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+    );
+    final body = listResp.data;
+    if (listResp.statusCode != 200 || body is! Map<String, dynamic>) {
+      throw Exception('读取阿里云盘目录失败');
+    }
+    final items = (body['items'] as List?) ?? const [];
+    final prefix = parentPath == '/' ? '' : parentPath;
+    return items
+        .whereType<Map<String, dynamic>>()
+        .where((e) => e['type'] == 'folder')
+        .map((e) {
+          final name = (e['name'] ?? '未命名目录').toString();
+          return CloudFolder(
+            id: (e['file_id'] ?? '').toString(),
+            name: name,
+            path: '$prefix/$name',
+          );
+        })
+        .where((f) => f.id.isNotEmpty)
+        .toList();
+  }
 }

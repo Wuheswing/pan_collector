@@ -67,7 +67,19 @@ enum CloudDriveType {
   bool get supportsDirectTransfer =>
       this == CloudDriveType.quark ||
       this == CloudDriveType.aliyun ||
-      this == CloudDriveType.baidu;
+      this == CloudDriveType.baidu ||
+      this == CloudDriveType.uc ||
+      this == CloudDriveType.pan123 ||
+      this == CloudDriveType.xunlei;
+
+  static const List<CloudDriveType> transferableDrives = [
+    CloudDriveType.quark,
+    CloudDriveType.aliyun,
+    CloudDriveType.baidu,
+    CloudDriveType.uc,
+    CloudDriveType.pan123,
+    CloudDriveType.xunlei,
+  ];
 
   static CloudDriveType fromKey(String? raw, {String? fallbackUrl}) {
     final lower = (raw ?? '').trim().toLowerCase();

@@ -14,11 +14,30 @@ class TransferResult {
   final int savedCount;
 }
 
+class CloudFolder {
+  const CloudFolder({
+    required this.id,
+    required this.name,
+    required this.path,
+  });
+
+  final String id;
+  final String name;
+  final String path;
+}
+
 abstract class CloudDriveAdapter {
   CloudDriveType get driveType;
 
   Future<TransferResult> transfer({
     required PanResource resource,
     required DriveAccountConfig account,
+  });
+
+  /// 列出个人网盘某个目录下的子文件夹（供可视化目录选择器调用）
+  Future<List<CloudFolder>> listFolders({
+    required DriveAccountConfig account,
+    String parentId = '0',
+    String parentPath = '/',
   });
 }

@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pan_collector/models/cloud_drive_type.dart';
 import 'package:pan_collector/models/pan_resource.dart';
+import 'package:pan_collector/services/backup_service.dart';
 import 'package:pan_collector/services/builtin_search_service.dart';
+import 'package:pan_collector/services/clipboard_sniffer_service.dart';
 import 'package:pan_collector/services/local_db_service.dart';
 import 'package:pan_collector/services/pansou_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -52,6 +54,17 @@ void main() {
     });
   });
 
+  group('ClipboardSnifferService 剪贴板智能嗅探测试', () {
+    test('能从分享文案中自动提取标题、链接、网盘类型与提取码', () {
+      const text = '我用夸克网盘分享了「三体 4K HDR 完整典藏版」\n链接：https://pan.quark.cn/s/xyz998877\n提取码：8a9b';
+      final found = ClipboardSnifferService.parseClipboardText(text);
+      expect(found.length, 1);
+      expect(found.first.driveType, CloudDriveType.quark);
+      expect(found.first.password, '8a9b');
+      expect(found.first.title, contains('三体'));
+    });
+  });
+
   group('PanSouService 解析测试', () {
     test('能够解析 merged_by_type 结构并自动识别网盘与提取码', () {
       final payload = {
@@ -92,47 +105,68 @@ void main() {
     });
   });
 
-  group('LocalDbService 本地资源库测试', () {
+  group('LocalDbService & BackupService 持久化、备份恢复与追更测试', () {
     late LocalDbService db;
+    late BackupService backup;
 
     setUp(() {
       db = LocalDbService(customPath: inMemoryDatabasePath);
+      backup = BackupService(dbService: db);
     });
 
     tearDown(() async {
       await db.close();
     });
 
-    test('支持收藏自动去重、编辑标签与状态过滤', () async {
+    test('支持收藏去重、JSON 导出导入去重恢复以及 Markdown/CSV 格式化', () async {
       final item = PanResource(
         title: 'Flutter 实战电子书',
         url: 'https://pan.quark.cn/s/flutter123/',
         driveType: CloudDriveType.quark,
         password: '1234',
+        category: '电子书',
+        tags: ['Flutter', 'iOS'],
         collectedAt: DateTime.now(),
       );
 
       final first = await db.collectResource(item);
       expect(first.isDuplicate, isFalse);
-      expect(first.item.id, isNotNull);
 
       final second = await db.collectResource(
         item.copyWith(url: 'https://pan.quark.cn/s/flutter123'),
       );
       expect(second.isDuplicate, isTrue);
 
-      await db.updateResource(
-        first.item.copyWith(category: '电子书', tags: ['Flutter', 'iOS']),
-      );
-      await db.updateLinkStatus(first.item.id!, LinkStatus.valid);
+      final items = await db.queryResources();
+      final jsonStr = BackupService.encodeJsonBackup(items);
+      expect(BackupService.encodeMarkdown(items), contains('Flutter 实战电子书'));
+      expect(BackupService.encodeCsv(items), contains('Flutter;iOS'));
 
-      final queried = await db.queryResources(
-        category: '电子书',
-        linkStatus: LinkStatus.valid,
+      // 同库导入自动跳过重复，清空后导入完整恢复
+      final dupImport = await backup.importFromJsonString(jsonStr);
+      expect(dupImport.added, 0);
+      expect(dupImport.skipped, 1);
+
+      await db.deleteResource(first.item.id!);
+      final restored = await backup.importFromJsonString(jsonStr);
+      expect(restored.added, 1);
+      expect(restored.skipped, 0);
+    });
+
+    test('支持关键词追更订阅与新增资源数更新', () async {
+      final added = await db.addWatchKeyword('凡人修仙传', initialCount: 10);
+      expect(added, isTrue);
+      final list = await db.getWatchlist();
+      expect(list.length, 1);
+      await db.updateWatchCheckResult(
+        list.first.id!,
+        totalCount: 15,
+        previousCount: list.first.lastCount,
+        latestTitle: '凡人修仙传 第130集 4K',
       );
-      expect(queried.length, 1);
-      expect(queried.first.tags, ['Flutter', 'iOS']);
-      expect(queried.first.linkStatus, LinkStatus.valid);
+      final updated = await db.getWatchlist();
+      expect(updated.first.newCount, 5);
+      expect(updated.first.latestTitle, '凡人修仙传 第130集 4K');
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/cloud_drive_type.dart';
 import '../models/pan_resource.dart';
+import '../services/backup_service.dart';
 import '../services/link_validator_service.dart';
 import '../services/local_db_service.dart';
 import '../services/transfer/transfer_manager.dart';
@@ -15,6 +16,7 @@ class LibraryPage extends StatefulWidget {
     required this.dbService,
     required this.validatorService,
     required this.transferManager,
+    required this.backupService,
     required this.refreshTick,
     required this.onDataChanged,
   });
@@ -22,6 +24,7 @@ class LibraryPage extends StatefulWidget {
   final LocalDbService dbService;
   final LinkValidatorService validatorService;
   final TransferManager transferManager;
+  final BackupService backupService;
   final int refreshTick;
   final VoidCallback onDataChanged;
 
@@ -131,6 +134,49 @@ class _LibraryPageState extends State<LibraryPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(deleted > 0 ? '已清理 $deleted 条失效资源' : '当前没有标记为失效的资源')),
       );
+    }
+  }
+
+  Future<void> _handleExport(ExportFormat format) async {
+    try {
+      final res = await widget.backupService.exportAndShare(format);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res.message),
+            backgroundColor: res.ok ? const Color(0xFF16A34A) : Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导出失败：$e'), backgroundColor: Colors.red.shade700),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleImport() async {
+    try {
+      final res = await widget.backupService.pickAndImportJson();
+      if (res.cancelled) return;
+      widget.onDataChanged();
+      await _reload();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res.message),
+            backgroundColor: const Color(0xFF16A34A),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导入失败：$e'), backgroundColor: Colors.red.shade700),
+        );
+      }
     }
   }
 
@@ -347,10 +393,23 @@ class _LibraryPageState extends State<LibraryPage> {
           PopupMenuButton<String>(
             icon: const Icon(CupertinoIcons.ellipsis_circle, size: 22),
             onSelected: (v) {
+              if (v == 'export_json') _handleExport(ExportFormat.json);
+              if (v == 'export_md') _handleExport(ExportFormat.markdown);
+              if (v == 'export_csv') _handleExport(ExportFormat.csv);
+              if (v == 'import_json') _handleImport();
               if (v == 'clean_invalid') _cleanInvalid();
             },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'clean_invalid', child: Text('一键清理已失效链接')),
+              PopupMenuItem(value: 'export_json', child: Text('💾 备份到 iCloud / 文件 (JSON)')),
+              PopupMenuItem(value: 'import_json', child: Text('📂 从 JSON 备份导入恢复')),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'export_md', child: Text('📝 导出 Markdown 资源清单')),
+              PopupMenuItem(value: 'export_csv', child: Text('📊 导出 CSV 表格 (Excel)')),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'clean_invalid',
+                child: Text('🗑️ 一键清理已失效链接', style: TextStyle(color: Colors.red)),
+              ),
             ],
           ),
         ],
@@ -398,7 +457,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '在搜索页点击「收藏」即可保存并自动去重入库',
+                            '在搜索页点击「收藏」，或点右上角菜单从 iCloud JSON 备份恢复',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,

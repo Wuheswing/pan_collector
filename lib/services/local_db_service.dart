@@ -4,10 +4,11 @@ import 'package:sqflite/sqflite.dart';
 import '../models/cloud_drive_type.dart';
 import '../models/pan_resource.dart';
 import '../models/transfer_record.dart';
+import '../models/watch_item.dart';
 
 class LocalDbService {
   static const _dbName = 'pan_collector.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   Database? _db;
 
@@ -55,9 +56,30 @@ class LocalDbService {
             created_at INTEGER NOT NULL
           )
         ''');
+
+        await _createWatchlistTable(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createWatchlistTable(db);
+        }
       },
     );
     return _db!;
+  }
+
+  Future<void> _createWatchlistTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS watchlist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        keyword TEXT NOT NULL UNIQUE,
+        last_count INTEGER NOT NULL DEFAULT 0,
+        new_count INTEGER NOT NULL DEFAULT 0,
+        latest_title TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        last_checked_at INTEGER
+      )
+    ''');
   }
 
   /// 收藏资源（按 normalized_url 自动去重，已存在则返回 isDuplicate=true）
@@ -222,6 +244,79 @@ class LocalDbService {
   Future<void> clearTransferRecords() async {
     final db = await database;
     await db.delete('transfer_records');
+  }
+
+  // ---- 追更订阅清单 ----
+
+  Future<bool> addWatchKeyword(String keyword, {int initialCount = 0, String latestTitle = ''}) async {
+    final kw = keyword.trim();
+    if (kw.isEmpty) return false;
+    final db = await database;
+    final exists = await db.query(
+      'watchlist',
+      where: 'keyword = ?',
+      whereArgs: [kw],
+      limit: 1,
+    );
+    if (exists.isNotEmpty) return false;
+
+    await db.insert(
+      'watchlist',
+      WatchItem(
+        keyword: kw,
+        lastCount: initialCount,
+        newCount: 0,
+        latestTitle: latestTitle,
+        createdAt: DateTime.now(),
+        lastCheckedAt: initialCount > 0 ? DateTime.now() : null,
+      ).toDbMap(),
+    );
+    return true;
+  }
+
+  Future<List<WatchItem>> getWatchlist() async {
+    final db = await database;
+    final rows = await db.query(
+      'watchlist',
+      orderBy: 'new_count DESC, created_at DESC',
+    );
+    return rows.map(WatchItem.fromDbMap).toList();
+  }
+
+  Future<void> updateWatchCheckResult(
+    int id, {
+    required int totalCount,
+    required int previousCount,
+    required String latestTitle,
+  }) async {
+    final db = await database;
+    final delta = totalCount > previousCount ? totalCount - previousCount : 0;
+    await db.update(
+      'watchlist',
+      {
+        'last_count': totalCount,
+        'new_count': delta,
+        'latest_title': latestTitle,
+        'last_checked_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> clearWatchNewBadge(int id) async {
+    final db = await database;
+    await db.update(
+      'watchlist',
+      {'new_count': 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteWatchItem(int id) async {
+    final db = await database;
+    await db.delete('watchlist', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> close() async {

@@ -5,18 +5,23 @@ import '../models/cloud_drive_type.dart';
 import '../models/drive_account.dart';
 import '../services/pansou_service.dart';
 import '../services/settings_service.dart';
+import '../services/transfer/transfer_manager.dart';
 import '../widgets/drive_badge.dart';
+import '../widgets/folder_picker_sheet.dart';
 import '../widgets/glass_widgets.dart';
+import 'drive_webview_login_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
     required this.settingsService,
     required this.panSouService,
+    required this.transferManager,
   });
 
   final SettingsService settingsService;
   final PanSouService panSouService;
+  final TransferManager transferManager;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -92,102 +97,176 @@ class _SettingsPageState extends State<SettingsPage> {
     final folderIdCtrl = TextEditingController(text: current.targetFolderId);
     final folderPathCtrl = TextEditingController(text: current.targetFolderPath);
 
-    final (credLabel, credHint, folderLabel) = switch (type) {
-      CloudDriveType.quark => (
-          '夸克网盘 Cookie',
-          '在浏览器登录 pan.quark.cn，F12 复制请求头中的完整 Cookie',
-          '目标文件夹 FID（根目录填 0）',
-        ),
-      CloudDriveType.aliyun => (
-          '阿里云盘 Refresh Token',
-          '在 alipan.com 控制台 localStorage.token 中复制 refresh_token',
-          '目标文件夹 File ID（根目录填 root）',
-        ),
-      CloudDriveType.baidu => (
-          '百度网盘 Cookie',
-          '在 pan.baidu.com 登录，复制包含 BDUSS 和 STOKEN 的完整 Cookie',
-          '目标保存路径（如 /云盘搜藏，需先在网盘建好目录）',
-        ),
-      _ => ('账号凭证', '', '目标目录'),
+    final (credLabel, folderLabel) = switch (type) {
+      CloudDriveType.quark => ('夸克网盘 Cookie', '目标文件夹 FID（根目录填 0）'),
+      CloudDriveType.aliyun => ('阿里云盘 Refresh Token', '目标文件夹 File ID（根目录填 root）'),
+      CloudDriveType.baidu => ('百度网盘 Cookie', '目标保存路径（如 /云盘搜藏）'),
+      CloudDriveType.uc => ('UC 网盘 Cookie', '目标文件夹 FID（根目录填 0）'),
+      CloudDriveType.pan123 => ('123 云盘 Token', '目标文件夹 ID（根目录填 0）'),
+      CloudDriveType.xunlei => ('迅雷云盘 Token / Cookie', '目标文件夹 ID（根目录留空）'),
+      _ => ('账号凭证', '目标目录'),
     };
 
     final saved = await showGlassModalSheet<bool>(
       context: context,
-      builder: (ctx) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                DriveBadge(type: type),
-                const SizedBox(width: 8),
-                Text(
-                  '配置一键转存账号',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: credCtrl,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: credLabel,
-                helperText: credHint,
-                helperMaxLines: 2,
-                border: const OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  DriveBadge(type: type),
+                  const SizedBox(width: 8),
+                  Text(
+                    '配置一键转存账号',
+                    style: Theme.of(ctx)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            if (type == CloudDriveType.baidu)
+              const SizedBox(height: 12),
+              // 手机直接网页登录自动抓取凭证按钮
+              SizedBox(
+                width: double.infinity,
+                child: LiquidButton(
+                  primary: true,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  onPressed: () async {
+                    final captured = await Navigator.push<String>(
+                      ctx,
+                      CupertinoPageRoute<String>(
+                        builder: (_) => DriveWebViewLoginPage(driveType: type),
+                      ),
+                    );
+                    if (captured != null && captured.isNotEmpty) {
+                      setModalState(() => credCtrl.text = captured);
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(
+                            content: Text('已自动提取 ${type.label} 登录凭证！'),
+                            backgroundColor: const Color(0xFF16A34A),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(CupertinoIcons.device_phone_portrait, size: 16),
+                      SizedBox(width: 6),
+                      Text('手机直接登录自动获取凭证（免电脑 F12）'),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               TextField(
-                controller: folderPathCtrl,
+                controller: credCtrl,
+                maxLines: 3,
                 decoration: InputDecoration(
-                  labelText: folderLabel,
+                  labelText: credLabel,
+                  hintText: '点上方按钮自动获取，也可手动粘贴',
                   border: const OutlineInputBorder(),
                 ),
-              )
-            else
-              TextField(
-                controller: folderIdCtrl,
-                decoration: InputDecoration(
-                  labelText: folderLabel,
-                  border: const OutlineInputBorder(),
-                ),
               ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: LiquidButton(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    onPressed: () {
-                      credCtrl.clear();
-                      Navigator.pop(ctx, true);
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: type == CloudDriveType.baidu
+                        ? TextField(
+                            controller: folderPathCtrl,
+                            decoration: InputDecoration(
+                              labelText: folderLabel,
+                              border: const OutlineInputBorder(),
+                            ),
+                          )
+                        : TextField(
+                            controller: folderIdCtrl,
+                            decoration: InputDecoration(
+                              labelText: folderLabel,
+                              helperText: folderPathCtrl.text.isNotEmpty
+                                  ? '当前路径：${folderPathCtrl.text}'
+                                  : null,
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  LiquidButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                    onPressed: () async {
+                      if (credCtrl.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(content: Text('请先登录或粘贴账号凭证后再浏览目录')),
+                        );
+                        return;
+                      }
+                      final tempAccount = current.copyWith(
+                        credential: credCtrl.text.trim(),
+                      );
+                      final picked = await showCloudFolderPicker(
+                        context: ctx,
+                        transferManager: widget.transferManager,
+                        driveType: type,
+                        account: tempAccount,
+                      );
+                      if (picked != null) {
+                        setModalState(() {
+                          folderIdCtrl.text = picked.id;
+                          folderPathCtrl.text = picked.path;
+                        });
+                      }
                     },
-                    child: const Center(child: Text('清除凭证')),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(CupertinoIcons.folder_open, size: 18),
+                        SizedBox(height: 2),
+                        Text('选目录', style: TextStyle(fontSize: 11)),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: LiquidButton(
-                    primary: true,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Center(child: Text('保存配置')),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: LiquidButton(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      onPressed: () {
+                        credCtrl.clear();
+                        Navigator.pop(ctx, true);
+                      },
+                      child: const Center(child: Text('清除凭证')),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: LiquidButton(
+                      primary: true,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Center(child: Text('保存配置')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -350,7 +429,7 @@ class _SettingsPageState extends State<SettingsPage> {
           Padding(
             padding: const EdgeInsets.only(left: 6, bottom: 8),
             child: Text(
-              '一键转存网盘账号',
+              '一键转存网盘账号（支持 6 大网盘直登与选目录）',
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
@@ -359,29 +438,33 @@ class _SettingsPageState extends State<SettingsPage> {
             blurSigma: 22,
             child: Column(
               children: [
-                for (final type in [
-                  CloudDriveType.quark,
-                  CloudDriveType.aliyun,
-                  CloudDriveType.baidu,
-                ]) ...[
-                  ListTile(
-                    leading: DriveBadge(type: type, compact: true),
-                    title: Text(type.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(
-                      (_accounts[type]?.isConfigured ?? false)
-                          ? '已配置 · 目标目录：${type == CloudDriveType.baidu ? _accounts[type]!.targetFolderPath : _accounts[type]!.targetFolderId}'
-                          : '未配置凭证，点击设置 Cookie / Token',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: (_accounts[type]?.isConfigured ?? false)
-                            ? const Color(0xFF16A34A)
-                            : theme.colorScheme.onSurfaceVariant,
+                for (var i = 0; i < CloudDriveType.transferableDrives.length; i++) ...[
+                  () {
+                    final type = CloudDriveType.transferableDrives[i];
+                    final acc = _accounts[type];
+                    final configured = acc?.isConfigured ?? false;
+                    final dirText = (acc?.targetFolderPath.isNotEmpty ?? false)
+                        ? acc!.targetFolderPath
+                        : (acc?.targetFolderId ?? '/');
+                    return ListTile(
+                      leading: DriveBadge(type: type, compact: true),
+                      title: Text(type.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        configured
+                            ? '已配置 · 保存到：$dirText'
+                            : '点击手机直登抓凭证 & 可视化选目录',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: configured
+                              ? const Color(0xFF16A34A)
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
-                    onTap: () => _editAccount(type),
-                  ),
-                  if (type != CloudDriveType.baidu)
+                      trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
+                      onTap: () => _editAccount(type),
+                    );
+                  }(),
+                  if (i < CloudDriveType.transferableDrives.length - 1)
                     Divider(
                       height: 1,
                       indent: 16,
