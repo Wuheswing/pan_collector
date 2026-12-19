@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/cloud_drive_type.dart';
 import '../models/pan_resource.dart';
+import '../services/builtin_search_service.dart';
 import '../services/local_db_service.dart';
 import '../services/pansou_service.dart';
 import '../services/settings_service.dart';
@@ -31,13 +34,18 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   final _searchCtrl = TextEditingController();
+  StreamSubscription<SearchProgressSnapshot>? _searchSub;
+
   List<PanResource> _results = [];
   List<String> _history = [];
   Set<String> _collectedUrls = {};
   final Set<String> _transferringUrls = {};
   CloudDriveType? _selectedDrive;
+
   bool _loading = false;
   bool _hasSearched = false;
+  int _completedSources = 0;
+  int _totalSources = 0;
   String? _error;
 
   static const _filterDrives = [
@@ -45,9 +53,11 @@ class _SearchPageState extends State<SearchPage> {
     CloudDriveType.aliyun,
     CloudDriveType.baidu,
     CloudDriveType.uc,
-    CloudDriveType.pan115,
     CloudDriveType.xunlei,
     CloudDriveType.pan123,
+    CloudDriveType.pan115,
+    CloudDriveType.tianyi,
+    CloudDriveType.magnet,
   ];
 
   @override
@@ -58,6 +68,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   void dispose() {
+    _searchSub?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -79,11 +90,17 @@ class _SearchPageState extends State<SearchPage> {
       _searchCtrl.text = kw;
     }
 
+    await _searchSub?.cancel();
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
+
     setState(() {
       _loading = true;
       _error = null;
       _hasSearched = true;
+      _results = [];
+      _completedSources = 0;
+      _totalSources = 0;
     });
 
     try {
@@ -91,31 +108,53 @@ class _SearchPageState extends State<SearchPage> {
       final mode = await widget.settingsService.getSearchMode();
       final baseUrl = await widget.settingsService.getPansouUrl();
       final includeTg = await widget.settingsService.isIncludeTelegram();
-
-      final resp = await widget.panSouService.search(
-        keyword: kw,
-        mode: mode,
-        baseUrl: baseUrl,
-        filterDrive: _selectedDrive,
-        includeTelegram: includeTg,
-      );
       final urls = await widget.dbService.getAllCollectedNormalizedUrls();
       final history = await widget.settingsService.getSearchHistory();
-      if (!mounted) return;
-      setState(() {
-        _results = resp.items;
-        _collectedUrls = urls;
-        _history = history;
-      });
+      if (mounted) {
+        setState(() {
+          _collectedUrls = urls;
+          _history = history;
+        });
+      }
+
+      _searchSub = widget.panSouService
+          .searchProgressive(
+            keyword: kw,
+            mode: mode,
+            baseUrl: baseUrl,
+            filterDrive: _selectedDrive,
+            includeTelegram: includeTg,
+          )
+          .listen(
+        (snap) {
+          if (!mounted) return;
+          setState(() {
+            _results = snap.items;
+            _completedSources = snap.completedSources;
+            _totalSources = snap.totalSources;
+            if (snap.isDone) {
+              _loading = false;
+            }
+          });
+        },
+        onError: (Object e) {
+          if (!mounted) return;
+          setState(() {
+            _error = '搜索失败：$e';
+            _loading = false;
+          });
+        },
+        onDone: () {
+          if (!mounted) return;
+          setState(() => _loading = false);
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = '搜索失败：$e';
+        _loading = false;
       });
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
     }
   }
 
@@ -166,7 +205,7 @@ class _SearchPageState extends State<SearchPage> {
       appBar: GlassAppBar(
         title: '云盘聚合搜索',
         actions: [
-          if (_results.isNotEmpty)
+          if (_results.isNotEmpty || _loading)
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Center(
@@ -198,7 +237,7 @@ class _SearchPageState extends State<SearchPage> {
                     child: TextField(
                       controller: _searchCtrl,
                       decoration: const InputDecoration(
-                        hintText: '直接搜影视、电子书、软件、学习资料...',
+                        hintText: '搜影视、软件、游戏、电子书、音乐、课程...',
                         border: InputBorder.none,
                         isDense: true,
                       ),
@@ -216,12 +255,19 @@ class _SearchPageState extends State<SearchPage> {
                       },
                     ),
                   FilledButton(
-                    onPressed: _loading ? null : () => _performSearch(),
+                    onPressed: () {
+                      if (_loading) {
+                        _searchSub?.cancel();
+                        setState(() => _loading = false);
+                      } else {
+                        _performSearch();
+                      }
+                    },
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     ),
-                    child: const Text('搜索'),
+                    child: Text(_loading ? '停止' : '搜索'),
                   ),
                 ],
               ),
@@ -268,6 +314,33 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
 
+          // 流式深挖实时进度提示条（即使已经有首批结果，仍提示后台在继续深挖更多源）
+          if (_loading && _totalSources > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+              child: GlassContainer(
+                borderRadius: 12,
+                blurSigma: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '正在深挖全网资源 ($_completedSources/$_totalSources 源) · 已汇总 ${_results.length} 条',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(14),
@@ -275,7 +348,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
 
           Expanded(
-            child: _loading
+            child: _loading && _results.isEmpty
                 ? Center(
                     child: GlassContainer(
                       padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
@@ -285,7 +358,7 @@ class _SearchPageState extends State<SearchPage> {
                         children: [
                           CircularProgressIndicator(),
                           SizedBox(height: 12),
-                          Text('正在并发检索各大网盘资源源...', style: TextStyle(fontSize: 13)),
+                          Text('正在并发深挖 40+ 网盘资源源...', style: TextStyle(fontSize: 13)),
                         ],
                       ),
                     ),
@@ -322,7 +395,7 @@ class _SearchPageState extends State<SearchPage> {
             padding: const EdgeInsets.all(14),
             borderRadius: 16,
             child: const Text(
-              '未找到匹配结果，建议换个更简短的关键词，或切换上方网盘筛选为「全部网盘」重试。',
+              '未找到匹配结果，建议换个更简短的核心词（去掉“全集/第几季”等修饰），或切换上方网盘筛选为「全部网盘」重试。',
               style: TextStyle(fontSize: 13),
             ),
           ),
@@ -374,18 +447,18 @@ class _SearchPageState extends State<SearchPage> {
           child: Column(
             children: [
               Icon(
-                Icons.phone_iphone_rounded,
+                Icons.travel_explore_rounded,
                 size: 48,
-                color: theme.colorScheme.primary.withValues(alpha: 0.75),
+                color: theme.colorScheme.primary.withValues(alpha: 0.78),
               ),
               const SizedBox(height: 12),
               Text(
-                '手机内置多源直连引擎已就绪',
+                '全品类 40+ 多源深挖引擎已就绪',
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                '无需绑定电脑，直接输入关键词即可并发搜索\n夸克 / 阿里 / 百度 / UC / 迅雷等全网资源',
+                '已内置 10 大直连资源引擎（支持多页深挖）+ 24 个全领域频道\n涵盖影视、软件、PC游戏、电子书、无损音乐与学习课程',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

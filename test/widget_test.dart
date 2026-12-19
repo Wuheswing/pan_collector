@@ -29,6 +29,27 @@ void main() {
       final b64 = base64Encode(encBytes);
       expect(BuiltinSearchService.decryptYunsoUrl(b64), plainUrl);
     });
+
+    test('智能宽松匹配能够忽略标点与噪音后缀，防止误杀', () {
+      expect(
+        BuiltinSearchService.smartMatchesKeyword('《黑神话：悟空》豪华典藏版', '黑神话悟空'),
+        isTrue,
+      );
+      expect(
+        BuiltinSearchService.smartMatchesKeyword('庆余年2 4K HDR 60帧', '庆余年 全集'),
+        isTrue,
+      );
+      expect(
+        BuiltinSearchService.smartMatchesKeyword('完全无关的标题', 'Photoshop'),
+        isFalse,
+      );
+    });
+
+    test('xorUtf16 对称加解密正确', () {
+      const raw = '{"url_version":"v3","user_id":"u1"}';
+      final enc = BuiltinSearchService.xorUtf16(raw, '672134612');
+      expect(BuiltinSearchService.xorUtf16(enc, '672134612'), raw);
+    });
   });
 
   group('PanSouService 解析测试', () {

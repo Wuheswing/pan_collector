@@ -65,6 +65,49 @@ class PanSouService {
     }
   }
 
+  /// 流式渐进搜索：内置引擎边搜边推送实时快照，自定义服务器一次返回快照
+  Stream<SearchProgressSnapshot> searchProgressive({
+    required String keyword,
+    SearchMode mode = SearchMode.builtin,
+    String baseUrl = '',
+    CloudDriveType? filterDrive,
+    bool includeTelegram = true,
+  }) async* {
+    final kw = keyword.trim();
+    if (kw.isEmpty) {
+      yield const SearchProgressSnapshot(
+        items: [],
+        completedSources: 0,
+        totalSources: 0,
+        isDone: true,
+      );
+      return;
+    }
+
+    if (mode == SearchMode.builtin) {
+      yield* _builtin.searchStream(
+        kw,
+        filterDrive: filterDrive,
+        includeTelegram: includeTelegram,
+      );
+      return;
+    }
+
+    final resp = await search(
+      keyword: kw,
+      mode: mode,
+      baseUrl: baseUrl,
+      filterDrive: filterDrive,
+      includeTelegram: includeTelegram,
+    );
+    yield SearchProgressSnapshot(
+      items: resp.items,
+      completedSources: 1,
+      totalSources: 1,
+      isDone: true,
+    );
+  }
+
   /// 聚合搜索入口：默认使用手机内置多源直连引擎，也可切换自定义 PanSou 服务器
   Future<SearchResponse> search({
     required String keyword,
