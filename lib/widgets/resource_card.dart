@@ -81,12 +81,12 @@ class ResourceCard extends StatelessWidget {
       child: GestureDetector(
         onTap: selectionMode ? onToggleSelect : null,
         child: GlassContainer(
-          margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: const EdgeInsets.all(15),
           borderRadius: 22,
-          blurSigma: 20,
-          tintColor: isSelected ? theme.colorScheme.primary : null,
-          opacity: isSelected ? (isDark ? 0.34 : 0.24) : (isDark ? 0.22 : 0.36),
+          blurSigma: 22,
+          tintColor: isSelected ? const Color(0xFF3B82F6) : null,
+          opacity: isSelected ? (isDark ? 0.50 : 0.30) : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

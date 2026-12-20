@@ -5,20 +5,32 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 苹果风格高饱和度折射滤镜矩阵（模拟 iOS UIBlurEffect 的 saturate(1.65) 通透提亮感）
+import '../models/cloud_drive_type.dart';
+
+/// 柔和的色彩提亮折射矩阵（保持暗色深邃高级不发灰，浅色冰透自然）
 const List<double> _vibrancyMatrixLight = <double>[
-  1.32, -0.16, -0.16, 0, 10,
-  -0.16, 1.32, -0.16, 0, 10,
-  -0.16, -0.16, 1.32, 0, 10,
+  1.22, -0.11, -0.11, 0, 6,
+  -0.11, 1.22, -0.11, 0, 6,
+  -0.11, -0.11, 1.22, 0, 6,
   0, 0, 0, 1, 0,
 ];
 
 const List<double> _vibrancyMatrixDark = <double>[
-  1.45, -0.22, -0.22, 0, 4,
-  -0.22, 1.45, -0.22, 0, 4,
-  -0.22, -0.22, 1.45, 0, 4,
+  1.28, -0.14, -0.14, 0, 2,
+  -0.14, 1.28, -0.14, 0, 2,
+  -0.14, -0.14, 1.28, 0, 2,
   0, 0, 0, 1, 0,
 ];
+
+/// 效果图同款蓝紫发光渐变（用于搜索按钮、全部网盘激活态、主按钮）
+const LinearGradient kAccentPillGradient = LinearGradient(
+  begin: Alignment.centerLeft,
+  end: Alignment.centerRight,
+  colors: [
+    Color(0xFF4BA3FF),
+    Color(0xFF5D6BFF),
+  ],
+);
 
 ImageFilter _liquidBackdropFilter({
   required double sigma,
@@ -36,7 +48,7 @@ ImageFilter _liquidBackdropFilter({
   );
 }
 
-/// 极其柔和缓慢呼吸流动的 iOS 壁纸级氛围光晕底，让每块液态玻璃都能折射出细腻色彩
+/// 克制高级的曜石深蓝微光背景（深色模式 1:1 复刻效果图，浅色模式为清透冰雾蓝）
 class AuroraBackground extends StatefulWidget {
   const AuroraBackground({super.key, required this.child});
 
@@ -55,7 +67,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 22),
+      duration: const Duration(seconds: 26),
     )..repeat();
   }
 
@@ -71,21 +83,22 @@ class _AuroraBackgroundState extends State<AuroraBackground>
 
     final baseGradient = isDark
         ? const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.0, 0.45, 1.0],
             colors: [
-              Color(0xFF060B18),
-              Color(0xFF0E1730),
-              Color(0xFF091926),
+              Color(0xFF0B101D),
+              Color(0xFF10172B),
+              Color(0xFF0A0F1C),
             ],
           )
         : const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFDFECFF),
-              Color(0xFFECE6FF),
-              Color(0xFFD9F4F7),
+              Color(0xFFE9F0FA),
+              Color(0xFFF1EFF9),
+              Color(0xFFE7F2F7),
             ],
           );
 
@@ -97,51 +110,45 @@ class _AuroraBackgroundState extends State<AuroraBackground>
           animation: _ctrl,
           builder: (context, _) {
             final t = _ctrl.value * 2 * math.pi;
-            final dx1 = math.sin(t) * 26;
-            final dy1 = math.cos(t) * 20;
-            final dx2 = math.cos(t * 0.8) * 30;
-            final dy2 = math.sin(t * 0.8) * 24;
+            final dx = math.sin(t) * 18;
+            final dy = math.cos(t) * 14;
             return Stack(
               fit: StackFit.expand,
               children: [
+                // 左上克制靛蓝环境微光
                 Positioned(
-                  top: -90 + dy1,
-                  left: -70 + dx1,
+                  top: -110 + dy,
+                  left: -90 + dx,
                   child: _GlowOrb(
                     size: 320,
                     color: isDark
-                        ? const Color(0xFF3B82F6).withValues(alpha: 0.34)
-                        : const Color(0xFF3B82F6).withValues(alpha: 0.38),
+                        ? const Color(0xFF2B59C3).withValues(alpha: 0.16)
+                        : const Color(0xFF60A5FA).withValues(alpha: 0.22),
                   ),
                 ),
+                // 右中柔紫深海微光
                 Positioned(
-                  top: 210 + dy2,
-                  right: -90 + dx2,
-                  child: _GlowOrb(
-                    size: 310,
-                    color: isDark
-                        ? const Color(0xFFA855F7).withValues(alpha: 0.28)
-                        : const Color(0xFF9333EA).withValues(alpha: 0.26),
-                  ),
-                ),
-                Positioned(
-                  bottom: -60 - dy1,
-                  left: -40 - dx2,
+                  top: 230 - dy,
+                  right: -110 - dx,
                   child: _GlowOrb(
                     size: 300,
                     color: isDark
-                        ? const Color(0xFF06B6D4).withValues(alpha: 0.28)
-                        : const Color(0xFF10B981).withValues(alpha: 0.28),
+                        ? const Color(0xFF5B48B8).withValues(alpha: 0.14)
+                        : const Color(0xFFA78BFA).withValues(alpha: 0.18),
                   ),
                 ),
+                // 底部中央淡蓝反光（承托底部悬浮液态胶囊）
                 Positioned(
-                  bottom: 140 + dx1,
-                  right: 30 - dy2,
-                  child: _GlowOrb(
-                    size: 200,
-                    color: isDark
-                        ? const Color(0xFFEC4899).withValues(alpha: 0.16)
-                        : const Color(0xFFF472B6).withValues(alpha: 0.20),
+                  bottom: -110 + dx * 0.6,
+                  left: 30,
+                  right: 30,
+                  child: Center(
+                    child: _GlowOrb(
+                      size: 340,
+                      color: isDark
+                          ? const Color(0xFF28559A).withValues(alpha: 0.16)
+                          : const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                    ),
                   ),
                 ),
               ],
@@ -180,10 +187,7 @@ class _GlowOrb extends StatelessWidget {
   }
 }
 
-/// iOS 26 Liquid Glass 核心容器：
-/// 1. 高饱和提亮折射 BackdropFilter（不发灰、晶莹透亮）
-/// 2. 极低不透明度液态玻璃主体 + 顶部曲面反光高光带
-/// 3. 对角镜面折射双高光边框（Specular Fresnel Rim）
+/// 精致深透液态玻璃卡片容器（1:1 复刻效果图的半透明暗蓝玻璃与均匀细高光边）
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
     super.key,
@@ -211,12 +215,12 @@ class GlassContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fillAlpha = opacity ?? (isDark ? 0.22 : 0.36);
-    final baseTint = tintColor ?? (isDark ? const Color(0xFF141E33) : Colors.white);
+    final fillAlpha = opacity ?? (isDark ? 0.42 : 0.62);
+    final baseTint = tintColor ?? (isDark ? const Color(0xFF1A2236) : Colors.white);
 
     final shadowColor = isDark
-        ? Colors.black.withValues(alpha: 0.34)
-        : const Color(0xFF0F295C).withValues(alpha: 0.09);
+        ? Colors.black.withValues(alpha: 0.30)
+        : const Color(0xFF1E3A8A).withValues(alpha: 0.06);
 
     Widget glassBody = CustomPaint(
       foregroundPainter: _LiquidSpecularRimPainter(
@@ -229,29 +233,30 @@ class GlassContainer extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            stops: const [0.0, 0.45, 1.0],
+            stops: const [0.0, 0.5, 1.0],
             colors: isDark
                 ? [
-                    Colors.white.withValues(alpha: 0.14),
+                    Color.lerp(baseTint, Colors.white, 0.07)!
+                        .withValues(alpha: (fillAlpha + 0.06).clamp(0.0, 0.92)),
                     baseTint.withValues(alpha: fillAlpha),
-                    baseTint.withValues(alpha: (fillAlpha + 0.10).clamp(0.0, 0.9)),
+                    Color.lerp(baseTint, const Color(0xFF0C1222), 0.25)!
+                        .withValues(alpha: (fillAlpha + 0.08).clamp(0.0, 0.95)),
                   ]
                 : [
-                    Colors.white.withValues(alpha: (fillAlpha + 0.32).clamp(0.0, 0.85)),
+                    Colors.white.withValues(alpha: (fillAlpha + 0.22).clamp(0.0, 0.92)),
                     baseTint.withValues(alpha: fillAlpha),
-                    Colors.white.withValues(alpha: (fillAlpha + 0.14).clamp(0.0, 0.72)),
+                    Colors.white.withValues(alpha: (fillAlpha + 0.08).clamp(0.0, 0.80)),
                   ],
           ),
         ),
         child: Stack(
           children: [
-            // 顶部极细曲面透镜反光带
             if (showTopGloss)
               Positioned(
                 top: 0,
-                left: borderRadius * 0.6,
-                right: borderRadius * 0.6,
-                height: 24,
+                left: borderRadius * 0.5,
+                right: borderRadius * 0.5,
+                height: 16,
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -262,7 +267,7 @@ class GlassContainer extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.white.withValues(alpha: isDark ? 0.14 : 0.48),
+                          Colors.white.withValues(alpha: isDark ? 0.08 : 0.42),
                           Colors.white.withValues(alpha: 0.0),
                         ],
                       ),
@@ -296,16 +301,9 @@ class GlassContainer extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: shadowColor,
-            blurRadius: 24,
+            blurRadius: 20,
             spreadRadius: -4,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.18)
-                : Colors.white.withValues(alpha: 0.35),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -314,7 +312,7 @@ class GlassContainer extends StatelessWidget {
   }
 }
 
-/// 绘制 Liquid Glass 标志性的非对称镜面折射边缘光（左上亮弧 + 右下折射微光）
+/// 细腻优雅的液态玻璃边缘高光（左上/右下柔和亮边 + 四周清晰玻璃轮廓）
 class _LiquidSpecularRimPainter extends CustomPainter {
   const _LiquidSpecularRimPainter({
     required this.borderRadius,
@@ -328,31 +326,29 @@ class _LiquidSpecularRimPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.6),
+      rect.deflate(0.55),
       Radius.circular(borderRadius),
     );
 
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.25
+      ..strokeWidth = 1.05
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        stops: const [0.0, 0.28, 0.52, 0.78, 1.0],
+        stops: const [0.0, 0.35, 0.65, 1.0],
         colors: isDark
             ? [
-                Colors.white.withValues(alpha: 0.42),
-                Colors.white.withValues(alpha: 0.10),
-                Colors.white.withValues(alpha: 0.04),
-                Colors.white.withValues(alpha: 0.12),
-                Colors.white.withValues(alpha: 0.28),
+                Colors.white.withValues(alpha: 0.24),
+                Colors.white.withValues(alpha: 0.11),
+                Colors.white.withValues(alpha: 0.08),
+                Colors.white.withValues(alpha: 0.18),
               ]
             : [
-                Colors.white.withValues(alpha: 0.95),
-                Colors.white.withValues(alpha: 0.48),
-                Colors.white.withValues(alpha: 0.18),
-                Colors.white.withValues(alpha: 0.42),
-                Colors.white.withValues(alpha: 0.82),
+                Colors.white.withValues(alpha: 0.92),
+                Colors.white.withValues(alpha: 0.55),
+                Colors.white.withValues(alpha: 0.35),
+                Colors.white.withValues(alpha: 0.78),
               ],
       ).createShader(rect);
 
@@ -364,7 +360,7 @@ class _LiquidSpecularRimPainter extends CustomPainter {
       oldDelegate.borderRadius != borderRadius || oldDelegate.isDark != isDark;
 }
 
-/// 沉浸式全屏穿透液态玻璃顶部栏（列表内容在其背后流动折射）
+/// 效果图同款清爽穿透顶栏（23px 粗标题 + 极细底部分割线）
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({
     super.key,
@@ -383,37 +379,28 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ClipRect(
       child: BackdropFilter(
-        filter: _liquidBackdropFilter(sigma: 28, isDark: isDark),
+        filter: _liquidBackdropFilter(sigma: 26, isDark: isDark),
         child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: isDark
-                  ? [
-                      const Color(0xFF0B1325).withValues(alpha: 0.52),
-                      const Color(0xFF0B1325).withValues(alpha: 0.26),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.55),
-                      Colors.white.withValues(alpha: 0.28),
-                    ],
-            ),
+            color: isDark
+                ? const Color(0xFF0C1221).withValues(alpha: 0.56)
+                : Colors.white.withValues(alpha: 0.58),
             border: Border(
               bottom: BorderSide(
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.white.withValues(alpha: 0.72),
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.06),
                 width: 0.7,
               ),
             ),
           ),
           child: AppBar(
+            titleSpacing: 16,
             title: Text(
               title,
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
-                fontSize: 19,
+                fontSize: 22,
                 letterSpacing: -0.3,
               ),
             ),
@@ -429,7 +416,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// iOS 26 标志性悬浮液态玻璃胶囊底栏（含弹性滑移的水滴高光透镜 + 触感反馈）
+/// 效果图同款 iOS 26 悬浮大液态玻璃胶囊底栏（透明水滴高光指示器 + 冰蓝选中态）
 class GlassBottomNavBar extends StatelessWidget {
   const GlassBottomNavBar({
     super.key,
@@ -444,25 +431,24 @@ class GlassBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 0, 18, bottomInset > 0 ? bottomInset : 14),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset > 0 ? bottomInset : 12),
       child: GlassContainer(
         borderRadius: 34,
         blurSigma: 32,
-        opacity: isDark ? 0.30 : 0.40,
+        opacity: isDark ? 0.44 : 0.56,
         padding: const EdgeInsets.all(5),
         child: SizedBox(
-          height: 56,
+          height: 58,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final itemWidth = constraints.maxWidth / items.length;
               return Stack(
                 children: [
-                  // 弹性滑移的液态玻璃水滴透镜指示器
+                  // 透明高光液态水滴滑动指示器（还原效果图左下角玻璃泡泡质感）
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 340),
                     curve: Curves.easeOutBack,
@@ -473,50 +459,49 @@ class GlassBottomNavBar extends StatelessWidget {
                     child: IgnorePointer(
                       child: Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(28),
+                          borderRadius: BorderRadius.circular(29),
                           gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
                             colors: isDark
                                 ? [
                                     Colors.white.withValues(alpha: 0.22),
-                                    theme.colorScheme.primary.withValues(alpha: 0.24),
+                                    const Color(0xFF4B6B99).withValues(alpha: 0.24),
                                   ]
                                 : [
-                                    Colors.white.withValues(alpha: 0.90),
-                                    Colors.white.withValues(alpha: 0.52),
+                                    Colors.white.withValues(alpha: 0.92),
+                                    const Color(0xFFDBEAFE).withValues(alpha: 0.65),
                                   ],
                           ),
                           border: Border.all(
                             color: isDark
-                                ? Colors.white.withValues(alpha: 0.28)
+                                ? Colors.white.withValues(alpha: 0.30)
                                 : Colors.white.withValues(alpha: 0.95),
                             width: 1.0,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: isDark
-                                  ? theme.colorScheme.primary.withValues(alpha: 0.25)
-                                  : const Color(0xFF2563EB).withValues(alpha: 0.14),
-                              blurRadius: 12,
-                              offset: const Offset(0, 3),
+                                  ? const Color(0xFF569BFF).withValues(alpha: 0.18)
+                                  : const Color(0xFF3B82F6).withValues(alpha: 0.14),
+                              blurRadius: 14,
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  // Tab 按钮行
                   Row(
                     children: List.generate(items.length, (index) {
                       final item = items[index];
                       final selected = index == currentIndex;
                       final activeColor = isDark
-                          ? Colors.white
-                          : theme.colorScheme.primary;
+                          ? const Color(0xFF7BC0FF)
+                          : const Color(0xFF2563EB);
                       final inactiveColor = isDark
-                          ? Colors.white.withValues(alpha: 0.62)
-                          : const Color(0xFF334155).withValues(alpha: 0.72);
+                          ? Colors.white.withValues(alpha: 0.58)
+                          : const Color(0xFF475569).withValues(alpha: 0.78);
 
                       return Expanded(
                         child: GestureDetector(
@@ -528,8 +513,8 @@ class GlassBottomNavBar extends StatelessWidget {
                             onTap(index);
                           },
                           child: AnimatedScale(
-                            duration: const Duration(milliseconds: 200),
-                            scale: selected ? 1.04 : 0.96,
+                            duration: const Duration(milliseconds: 180),
+                            scale: selected ? 1.03 : 0.97,
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -538,13 +523,13 @@ class GlassBottomNavBar extends StatelessWidget {
                                   size: 22,
                                   color: selected ? activeColor : inactiveColor,
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 3),
                                 Text(
                                   item.label,
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight:
-                                        selected ? FontWeight.w700 : FontWeight.w500,
+                                        selected ? FontWeight.w600 : FontWeight.w500,
                                     color: selected ? activeColor : inactiveColor,
                                   ),
                                 ),
@@ -565,18 +550,128 @@ class GlassBottomNavBar extends StatelessWidget {
   }
 }
 
-/// 液态玻璃胶囊筛选标签（替代生硬的 Material FilterChip）
+/// 各大网盘专属精致彩色迷你徽章图标（还原效果图筛选条左侧彩色小图标）
+class DriveMiniIcon extends StatelessWidget {
+  const DriveMiniIcon({super.key, required this.type, this.size = 16});
+
+  final CloudDriveType type;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.30),
+        color: switch (type) {
+          CloudDriveType.baidu => Colors.white,
+          CloudDriveType.quark => const Color(0xFF1F356E),
+          _ => type.color,
+        },
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.25),
+          width: 0.5,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: switch (type) {
+        CloudDriveType.quark => Container(
+            width: size * 0.58,
+            height: size * 0.58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: const Color(0xFF569BFF),
+                width: size * 0.16,
+              ),
+            ),
+          ),
+        CloudDriveType.aliyun => Icon(
+            CupertinoIcons.cloud_fill,
+            size: size * 0.64,
+            color: Colors.white,
+          ),
+        CloudDriveType.baidu => Icon(
+            CupertinoIcons.cloud_fill,
+            size: size * 0.68,
+            color: const Color(0xFF06A7FF),
+          ),
+        CloudDriveType.uc => Text(
+            'UC',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: size * 0.44,
+              fontWeight: FontWeight.w900,
+              height: 1.0,
+            ),
+          ),
+        CloudDriveType.xunlei => Icon(
+            CupertinoIcons.bolt_fill,
+            size: size * 0.64,
+            color: Colors.white,
+          ),
+        CloudDriveType.pan123 => Text(
+            '123',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: size * 0.36,
+              fontWeight: FontWeight.w900,
+              height: 1.0,
+            ),
+          ),
+        CloudDriveType.pan115 => Text(
+            '115',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: size * 0.36,
+              fontWeight: FontWeight.w900,
+              height: 1.0,
+            ),
+          ),
+        CloudDriveType.tianyi => Icon(
+            CupertinoIcons.cloud_fill,
+            size: size * 0.64,
+            color: Colors.white,
+          ),
+        CloudDriveType.magnet => Icon(
+            CupertinoIcons.link,
+            size: size * 0.64,
+            color: Colors.white,
+          ),
+        CloudDriveType.other => Icon(
+            CupertinoIcons.folder_fill,
+            size: size * 0.60,
+            color: Colors.white,
+          ),
+      },
+    );
+  }
+}
+
+/// 效果图同款精致玻璃胶囊标签（支持前置网盘小图标或热榜彩色排名编号）
 class LiquidPillChip extends StatelessWidget {
   const LiquidPillChip({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.leading,
+    this.rank,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Widget? leading;
+  final int? rank;
+
+  Color _rankColor(int r, bool isDark) => switch (r) {
+        1 => const Color(0xFFFACC15), // 耀眼金
+        2 => const Color(0xFFFB923C), // 琥珀橙
+        3 => const Color(0xFFF87171), // 珊瑚红橙
+        _ => isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -589,68 +684,87 @@ class LiquidPillChip extends StatelessWidget {
         onTap();
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: EdgeInsets.symmetric(
+          horizontal: leading != null ? 11 : 13,
+          vertical: 7.5,
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           gradient: selected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    theme.colorScheme.primary.withValues(alpha: 0.92),
-                    theme.colorScheme.primary.withValues(alpha: 0.72),
-                  ],
-                )
+              ? kAccentPillGradient
               : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                   colors: isDark
                       ? [
-                          Colors.white.withValues(alpha: 0.14),
-                          Colors.white.withValues(alpha: 0.06),
+                          const Color(0xFF28324B).withValues(alpha: 0.72),
+                          const Color(0xFF1C2438).withValues(alpha: 0.68),
                         ]
                       : [
-                          Colors.white.withValues(alpha: 0.68),
-                          Colors.white.withValues(alpha: 0.36),
+                          Colors.white.withValues(alpha: 0.78),
+                          Colors.white.withValues(alpha: 0.50),
                         ],
                 ),
           border: Border.all(
             color: selected
-                ? Colors.white.withValues(alpha: 0.45)
+                ? Colors.white.withValues(alpha: 0.35)
                 : (isDark
-                    ? Colors.white.withValues(alpha: 0.18)
+                    ? Colors.white.withValues(alpha: 0.14)
                     : Colors.white.withValues(alpha: 0.85)),
-            width: 1.0,
+            width: 0.9,
           ),
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.30),
-                    blurRadius: 10,
+                    color: const Color(0xFF4F7BFF).withValues(alpha: 0.42),
+                    blurRadius: 12,
                     offset: const Offset(0, 3),
                   ),
                 ]
               : null,
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? Colors.white
-                : theme.colorScheme.onSurface.withValues(alpha: 0.86),
-            height: 1.1,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 6),
+            ],
+            if (rank != null) ...[
+              Text(
+                '$rank',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: _rankColor(rank!, isDark),
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected
+                    ? Colors.white
+                    : (isDark
+                        ? Colors.white.withValues(alpha: 0.88)
+                        : const Color(0xFF1E293B)),
+                height: 1.15,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 液态玻璃分段切换条（iOS 分段胶囊控制器）
+/// 液态玻璃分段切换条
 class LiquidSegmentedControl<T> extends StatelessWidget {
   const LiquidSegmentedControl({
     super.key,
@@ -675,7 +789,7 @@ class LiquidSegmentedControl<T> extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         color: isDark
-            ? Colors.black.withValues(alpha: 0.26)
+            ? Colors.black.withValues(alpha: 0.30)
             : Colors.black.withValues(alpha: 0.06),
         border: Border.all(
           color: isDark
@@ -698,26 +812,17 @@ class LiquidSegmentedControl<T> extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: isDark
-                          ? [
-                              Colors.white.withValues(alpha: 0.22),
-                              Colors.white.withValues(alpha: 0.12),
-                            ]
-                          : [
-                              Colors.white.withValues(alpha: 0.95),
-                              Colors.white.withValues(alpha: 0.72),
-                            ],
-                    ),
+                    gradient: isDark ? kAccentPillGradient : null,
+                    color: isDark ? null : Colors.white.withValues(alpha: 0.92),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: isDark ? 0.28 : 0.95),
+                      color: Colors.white.withValues(alpha: isDark ? 0.30 : 0.95),
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
-                        blurRadius: 8,
+                        color: isDark
+                            ? const Color(0xFF4F7BFF).withValues(alpha: 0.35)
+                            : Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 10,
                         offset: const Offset(0, 2),
                       ),
                     ],
@@ -741,7 +846,7 @@ class LiquidSegmentedControl<T> extends StatelessWidget {
                               item.icon,
                               size: 16,
                               color: item.value == value
-                                  ? theme.colorScheme.primary
+                                  ? (isDark ? Colors.white : theme.colorScheme.primary)
                                   : theme.colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
@@ -753,7 +858,7 @@ class LiquidSegmentedControl<T> extends StatelessWidget {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: item.value == value
-                                    ? theme.colorScheme.onSurface
+                                    ? (isDark ? Colors.white : theme.colorScheme.onSurface)
                                     : theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -771,7 +876,7 @@ class LiquidSegmentedControl<T> extends StatelessWidget {
   }
 }
 
-/// 液态玻璃按钮（微按压缩放 + 晶莹反光表面）
+/// 液态玻璃按钮（主按钮为效果图同款蓝紫渐变发光胶囊）
 class LiquidButton extends StatefulWidget {
   const LiquidButton({
     super.key,
@@ -779,7 +884,7 @@ class LiquidButton extends StatefulWidget {
     required this.child,
     this.primary = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-    this.borderRadius = 16,
+    this.borderRadius = 18,
   });
 
   final VoidCallback? onPressed;
@@ -816,46 +921,39 @@ class _LiquidButtonState extends State<LiquidButton> {
         scale: _pressed ? 0.95 : 1.0,
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 150),
-          opacity: disabled ? 0.52 : 1.0,
+          opacity: disabled ? 0.50 : 1.0,
           child: Container(
             padding: widget.padding,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.borderRadius),
               gradient: widget.primary
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        theme.colorScheme.primary.withValues(alpha: 0.92),
-                        theme.colorScheme.primary.withValues(alpha: 0.72),
-                      ],
-                    )
+                  ? kAccentPillGradient
                   : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                       colors: isDark
                           ? [
-                              Colors.white.withValues(alpha: 0.14),
-                              Colors.white.withValues(alpha: 0.06),
+                              const Color(0xFF28324B).withValues(alpha: 0.72),
+                              const Color(0xFF1C2438).withValues(alpha: 0.68),
                             ]
                           : [
-                              Colors.white.withValues(alpha: 0.74),
-                              Colors.white.withValues(alpha: 0.42),
+                              Colors.white.withValues(alpha: 0.78),
+                              Colors.white.withValues(alpha: 0.48),
                             ],
                     ),
               border: Border.all(
                 color: widget.primary
-                    ? Colors.white.withValues(alpha: 0.42)
+                    ? Colors.white.withValues(alpha: 0.36)
                     : (isDark
-                        ? Colors.white.withValues(alpha: 0.18)
+                        ? Colors.white.withValues(alpha: 0.14)
                         : Colors.white.withValues(alpha: 0.85)),
                 width: 0.9,
               ),
               boxShadow: widget.primary
                   ? [
                       BoxShadow(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.28),
-                        blurRadius: 10,
+                        color: const Color(0xFF4F7BFF).withValues(alpha: 0.42),
+                        blurRadius: 14,
                         offset: const Offset(0, 3),
                       ),
                     ]
@@ -863,14 +961,18 @@ class _LiquidButtonState extends State<LiquidButton> {
             ),
             child: DefaultTextStyle.merge(
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: widget.primary ? Colors.white : theme.colorScheme.onSurface,
+                color: widget.primary
+                    ? Colors.white
+                    : (isDark ? Colors.white.withValues(alpha: 0.92) : theme.colorScheme.onSurface),
               ),
               child: IconTheme.merge(
                 data: IconThemeData(
                   size: 15,
-                  color: widget.primary ? Colors.white : theme.colorScheme.primary,
+                  color: widget.primary
+                      ? Colors.white
+                      : (isDark ? const Color(0xFF7BC0FF) : theme.colorScheme.primary),
                 ),
                 child: widget.child,
               ),
@@ -892,13 +994,13 @@ Future<T?> showGlassModalSheet<T>({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.30),
+    barrierColor: Colors.black.withValues(alpha: 0.42),
     builder: (ctx) {
       final isDark = Theme.of(ctx).brightness == Brightness.dark;
       return ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         child: BackdropFilter(
-          filter: _liquidBackdropFilter(sigma: 32, isDark: isDark),
+          filter: _liquidBackdropFilter(sigma: 30, isDark: isDark),
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -906,20 +1008,20 @@ Future<T?> showGlassModalSheet<T>({
                 end: Alignment.bottomCenter,
                 colors: isDark
                     ? [
-                        const Color(0xFF162038).withValues(alpha: 0.76),
-                        const Color(0xFF0D1528).withValues(alpha: 0.86),
+                        const Color(0xFF192238).withValues(alpha: 0.88),
+                        const Color(0xFF0E1526).withValues(alpha: 0.94),
                       ]
                     : [
-                        Colors.white.withValues(alpha: 0.78),
-                        Colors.white.withValues(alpha: 0.66),
+                        Colors.white.withValues(alpha: 0.84),
+                        Colors.white.withValues(alpha: 0.72),
                       ],
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               border: Border.all(
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.22)
+                    ? Colors.white.withValues(alpha: 0.16)
                     : Colors.white.withValues(alpha: 0.90),
-                width: 1.1,
+                width: 1.0,
               ),
             ),
             child: Column(
@@ -927,8 +1029,8 @@ Future<T?> showGlassModalSheet<T>({
               children: [
                 const SizedBox(height: 10),
                 Container(
-                  width: 40,
-                  height: 4.5,
+                  width: 38,
+                  height: 4,
                   decoration: BoxDecoration(
                     color: Theme.of(ctx)
                         .colorScheme
@@ -950,16 +1052,4 @@ Future<T?> showGlassModalSheet<T>({
 /// 获取页面顶部穿透毛玻璃 AppBar 所需的起始安全高度
 double liquidTopInset(BuildContext context) {
   return MediaQuery.of(context).padding.top + 56;
-}
-
-/// iOS 风格弹窗与导航图标快捷别名
-class LiquidIcons {
-  static const search = CupertinoIcons.search;
-  static const searchFill = CupertinoIcons.search;
-  static const bookmark = CupertinoIcons.bookmark;
-  static const bookmarkFill = CupertinoIcons.bookmark_fill;
-  static const transfer = CupertinoIcons.cloud_download;
-  static const transferFill = CupertinoIcons.cloud_download_fill;
-  static const settings = CupertinoIcons.gear_alt;
-  static const settingsFill = CupertinoIcons.gear_alt_fill;
 }

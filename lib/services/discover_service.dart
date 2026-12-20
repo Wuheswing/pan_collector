@@ -1,13 +1,20 @@
 import 'package:dio/dio.dart';
 
 class DiscoverGroup {
-  const DiscoverGroup({required this.title, required this.keywords});
+  const DiscoverGroup({
+    required this.icon,
+    required this.title,
+    required this.keywords,
+    this.isHotRanked = false,
+  });
 
+  final String icon;
   final String title;
   final List<String> keywords;
+  final bool isHotRanked;
 }
 
-/// 搜索页热门发现榜服务（尝试拉取实时豆瓣热门影视，并内置全品类高质量兜底词库）
+/// 搜索页热门发现榜服务（实时拉取热门影单 + 全品类精选兜底词库）
 class DiscoverService {
   DiscoverService({Dio? dio})
       : _dio = dio ??
@@ -28,19 +35,35 @@ class DiscoverService {
 
   static const _fallbackGroups = [
     DiscoverGroup(
-      title: '🔥 热门影视 / 动漫',
-      keywords: ['凡人修仙传', '三体', '剑来', '庆余年', '沙丘', '黑神话悟空', '宫崎骏', '进击的巨人'],
+      icon: '🔥',
+      title: '实时热门影单',
+      isHotRanked: true,
+      keywords: [
+        '凡人修仙传',
+        '三体',
+        '剑来',
+        '庆余年',
+        '沙丘',
+        '黑神话悟空',
+        '宫崎骏',
+        '进击的巨人',
+        '流浪地球',
+        '奥本海默',
+      ],
     ),
     DiscoverGroup(
-      title: '📚 电子书 / 学习资料',
+      icon: '📚',
+      title: '电子书 / 学习资料',
       keywords: ['心理学', 'Python', '雅思', '考研英语', '资治通鉴', '经济学', '毛选', 'AI教程'],
     ),
     DiscoverGroup(
-      title: '💻 效率软件 / 工具',
+      icon: '💻',
+      title: '效率软件 / 工具',
       keywords: ['Photoshop', 'Office', 'Final Cut', 'Premiere', 'AutoCAD', 'Blender'],
     ),
     DiscoverGroup(
-      title: '🎵 无损音乐 / 专辑',
+      icon: '🎵',
+      title: '无损音乐 / 专辑',
       keywords: ['周杰伦', '陈奕迅', '林俊杰', '邓紫棋', 'Taylor Swift', '古典音乐 FLAC'],
     ),
   ];
@@ -74,7 +97,12 @@ class DiscoverService {
 
     if (liveTitles.isNotEmpty) {
       _cached = [
-        DiscoverGroup(title: '🎬 实时热门影单', keywords: liveTitles.take(10).toList()),
+        DiscoverGroup(
+          icon: '🔥',
+          title: '实时热门影单',
+          isHotRanked: true,
+          keywords: liveTitles.take(10).toList(),
+        ),
         ..._fallbackGroups.skip(1),
       ];
     } else {

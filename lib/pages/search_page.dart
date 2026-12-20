@@ -28,6 +28,7 @@ class SearchPage extends StatefulWidget {
     required this.transferManager,
     required this.discoverService,
     required this.onDataChanged,
+    required this.onOpenSettings,
   });
 
   final PanSouService panSouService;
@@ -36,6 +37,7 @@ class SearchPage extends StatefulWidget {
   final TransferManager transferManager;
   final DiscoverService discoverService;
   final VoidCallback onDataChanged;
+  final VoidCallback onOpenSettings;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -104,7 +106,6 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  /// 二次精筛与排序后的结果视图
   List<PanResource> get _visibleResults {
     final sub = _subFilterCtrl.text.trim().toLowerCase();
     var list = sub.isEmpty
@@ -354,24 +355,35 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _buildSearchHeader(ThemeData theme, List<PanResource> visible) {
+    final isDark = theme.brightness == Brightness.dark;
     return Column(
       children: [
-        // 液态玻璃胶囊搜索栏
+        // 效果图同款：深透圆润大搜索胶囊 + 蓝紫渐变发光搜索按钮
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: GlassContainer(
             borderRadius: 30,
             blurSigma: 26,
-            padding: const EdgeInsets.fromLTRB(14, 5, 6, 5),
+            opacity: isDark ? 0.50 : 0.65,
+            padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
             child: Row(
               children: [
-                Icon(CupertinoIcons.search, size: 19, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
+                Icon(
+                  CupertinoIcons.search,
+                  size: 19,
+                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _searchCtrl,
-                    decoration: const InputDecoration(
-                      hintText: '搜影视、软件、游戏、电子书、音乐、课程...',
+                    style: const TextStyle(fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: '搜影视、软件、游戏、电子书...',
+                      hintStyle: TextStyle(
+                        fontSize: 15,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.62),
+                      ),
                       border: InputBorder.none,
                       isDense: true,
                     ),
@@ -385,13 +397,18 @@ class _SearchPageState extends State<SearchPage> {
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       _searchCtrl.clear();
-                      setState(() {});
+                      setState(() {
+                        _results = [];
+                        _hasSearched = false;
+                        _selectionMode = false;
+                        _selectedUrls.clear();
+                      });
                     },
                   ),
                 LiquidButton(
                   primary: true,
-                  borderRadius: 22,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  borderRadius: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   onPressed: () {
                     if (_loading) {
                       _searchSub?.cancel();
@@ -400,23 +417,26 @@ class _SearchPageState extends State<SearchPage> {
                       _performSearch();
                     }
                   },
-                  child: Text(_loading ? '停止' : '搜索'),
+                  child: Text(
+                    _loading ? '停止' : '搜索',
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
           ),
         ),
 
-        // 网盘筛选胶囊条
+        // 效果图同款：带专属网盘小图标与完整名称的筛选胶囊条
         SizedBox(
           height: 36,
           child: ListView(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 9),
                 child: LiquidPillChip(
                   label: '全部网盘',
                   selected: _selectedDrive == null,
@@ -428,9 +448,10 @@ class _SearchPageState extends State<SearchPage> {
               ),
               for (final drive in _filterDrives)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: 9),
                   child: LiquidPillChip(
-                    label: drive.shortLabel,
+                    label: drive.label,
+                    leading: DriveMiniIcon(type: drive, size: 16),
                     selected: _selectedDrive == drive,
                     onTap: () {
                       setState(() => _selectedDrive = _selectedDrive == drive ? null : drive);
@@ -442,10 +463,10 @@ class _SearchPageState extends State<SearchPage> {
           ),
         ),
 
-        // 二次精准过滤 + 排序 + 订阅追更工具栏（有搜索结果时显示）
+        // 有搜索结果时展开：二次精准筛词 + 排序 + 订阅追更工具栏
         if (_results.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
             child: Column(
               children: [
                 GlassContainer(
@@ -485,7 +506,7 @@ class _SearchPageState extends State<SearchPage> {
                       Text(
                         '${visible.length}/${_results.length}',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.primary,
+                          color: const Color(0xFF60A5FA),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -494,7 +515,7 @@ class _SearchPageState extends State<SearchPage> {
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 32,
+                  height: 33,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
@@ -504,19 +525,19 @@ class _SearchPageState extends State<SearchPage> {
                         selected: _sortMode == _ResultSort.smart,
                         onTap: () => setState(() => _sortMode = _ResultSort.smart),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 7),
                       LiquidPillChip(
                         label: '最新发布',
                         selected: _sortMode == _ResultSort.latest,
                         onTap: () => setState(() => _sortMode = _ResultSort.latest),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 7),
                       LiquidPillChip(
                         label: '含提取码优先',
                         selected: _sortMode == _ResultSort.hasPassword,
                         onTap: () => setState(() => _sortMode = _ResultSort.hasPassword),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 7),
                       LiquidPillChip(
                         label: '+ 订阅追更',
                         selected: false,
@@ -532,7 +553,7 @@ class _SearchPageState extends State<SearchPage> {
         // 实时流式深挖进度条
         if (_loading && _totalSources > 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
             child: GlassContainer(
               borderRadius: 16,
               blurSigma: 18,
@@ -554,10 +575,10 @@ class _SearchPageState extends State<SearchPage> {
 
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
           ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
       ],
     );
   }
@@ -565,6 +586,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final topPad = liquidTopInset(context);
     final visible = _visibleResults;
 
@@ -589,17 +611,21 @@ class _SearchPageState extends State<SearchPage> {
                     ? CupertinoIcons.checkmark_square_fill
                     : CupertinoIcons.checkmark_square,
                 size: 21,
-                color: _selectionMode ? theme.colorScheme.primary : null,
+                color: _selectionMode ? const Color(0xFF60A5FA) : null,
               ),
             ),
-          // 追更订阅中心按钮（带新更新红点）
+          // 效果图同款：追更铃铛
           Stack(
             alignment: Alignment.center,
             children: [
               IconButton(
                 tooltip: '追更订阅清单',
                 onPressed: _openWatchlistSheet,
-                icon: const Icon(CupertinoIcons.bell, size: 21),
+                icon: Icon(
+                  CupertinoIcons.bell,
+                  size: 22,
+                  color: isDark ? Colors.white.withValues(alpha: 0.78) : null,
+                ),
               ),
               if (_watchNewTotal > 0)
                 Positioned(
@@ -615,6 +641,22 @@ class _SearchPageState extends State<SearchPage> {
                   ),
                 ),
             ],
+          ),
+          // 效果图同款：右上角人像账号快捷入口（直达设置/网盘账号页）
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              tooltip: '网盘账号与设置',
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                widget.onOpenSettings();
+              },
+              icon: Icon(
+                CupertinoIcons.person_solid,
+                size: 22,
+                color: isDark ? Colors.white.withValues(alpha: 0.78) : null,
+              ),
+            ),
           ),
         ],
       ),
@@ -689,7 +731,7 @@ class _SearchPageState extends State<SearchPage> {
             Positioned(
               left: 16,
               right: 16,
-              bottom: MediaQuery.of(context).padding.bottom + 82,
+              bottom: MediaQuery.of(context).padding.bottom + 84,
               child: GlassContainer(
                 borderRadius: 24,
                 blurSigma: 28,
@@ -744,8 +786,9 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _buildEmptyOrDiscover(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 118),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 118),
       child: Column(
         children: [
           if (_hasSearched && _error == null)
@@ -760,33 +803,63 @@ class _SearchPageState extends State<SearchPage> {
                 style: const TextStyle(fontSize: 13),
               ),
             ),
+
+          // 卡片 1：🕒 最近搜索 + 右上角 🗑️ 清空
           if (_history.isNotEmpty)
             GlassContainer(
               margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
               borderRadius: 22,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
+                      Icon(
+                        CupertinoIcons.clock,
+                        size: 18,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         '最近搜索',
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
                       ),
                       const Spacer(),
-                      TextButton(
-                        onPressed: () async {
+                      GestureDetector(
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
                           await widget.settingsService.clearSearchHistory();
                           if (mounted) setState(() => _history = []);
                         },
-                        child: const Text('清空', style: TextStyle(fontSize: 12)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.trash,
+                              size: 14.5,
+                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '清空',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 9,
+                    runSpacing: 9,
                     children: [
                       for (final kw in _history)
                         LiquidPillChip(
@@ -800,29 +873,67 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
 
-          // 热门发现榜（实时影单 + 图书/软件/音乐）
+          // 卡片 2+：🔥 实时热门影单（带 HOT 徽章 + 彩色 1/2/3 编号）& 📚 电子书/软件/音乐
           for (final group in _discoverGroups)
             GlassContainer(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
               borderRadius: 22,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    group.title,
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      for (final kw in group.keywords)
+                      Text(group.icon, style: const TextStyle(fontSize: 17)),
+                      const SizedBox(width: 8),
+                      Text(
+                        group.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (group.isHotRanked)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.black.withValues(alpha: 0.06),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : Colors.black.withValues(alpha: 0.08),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            'HOT',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.68)
+                                  : Colors.black54,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 9,
+                    runSpacing: 9,
+                    children: [
+                      for (var i = 0; i < group.keywords.length; i++)
                         LiquidPillChip(
-                          label: kw,
+                          label: group.keywords[i],
+                          rank: group.isHotRanked ? i + 1 : null,
                           selected: false,
-                          onTap: () => _performSearch(kw),
+                          onTap: () => _performSearch(group.keywords[i]),
                         ),
                     ],
                   ),

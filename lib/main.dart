@@ -152,6 +152,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         transferManager: _transferManager,
         discoverService: _discoverService,
         onDataChanged: _bumpRefresh,
+        onOpenSettings: () {
+          setState(() {
+            _currentIndex = 3;
+            _refreshTick++;
+          });
+        },
       ),
       LibraryPage(
         dbService: _dbService,
