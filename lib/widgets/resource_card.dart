@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pan_resource.dart';
+import '../pages/in_app_browser_page.dart';
 import 'drive_badge.dart';
 import 'glass_widgets.dart';
 
@@ -60,12 +61,33 @@ class ResourceCard extends StatelessWidget {
 
   Future<void> _openUrl(BuildContext context) async {
     HapticFeedback.lightImpact();
-    final uri = Uri.tryParse(resource.url);
-    if (uri == null) return;
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final raw = resource.url.trim();
+    final lower = raw.toLowerCase();
+
+    // 普通网盘网页链接直接在 App 内部打开，不再强制跳去外部 Safari 浏览器
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      await Navigator.push<void>(
+        context,
+        CupertinoPageRoute<void>(
+          builder: (_) => InAppResourceBrowserPage(
+            resource: resource,
+            isCollected: isCollected,
+            onCollect: onCollect,
+            onTransfer: onTransfer,
+          ),
+        ),
+      );
+      return;
+    }
+
+    // 磁力 / ed2k 链接：复制并尝试唤起外部下载工具
+    await Clipboard.setData(ClipboardData(text: raw));
+    final uri = Uri.tryParse(raw);
+    final launched = uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('无法外部打开此链接，请尝试复制链接')),
+        const SnackBar(content: Text('已复制磁力/下载链接到剪贴板')),
       );
     }
   }
@@ -79,7 +101,7 @@ class ResourceCard extends StatelessWidget {
 
     return RepaintBoundary(
       child: GestureDetector(
-        onTap: selectionMode ? onToggleSelect : null,
+        onTap: selectionMode ? onToggleSelect : () => _openUrl(context),
         child: GlassContainer(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           padding: const EdgeInsets.all(15),

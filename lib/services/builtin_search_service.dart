@@ -910,7 +910,15 @@ class BuiltinSearchService {
     );
     final html = resp.data ?? '';
     if (html.isEmpty) return const [];
+    return parseTelegramHtml(html, channel: channel, fallbackKeyword: kw);
+  }
 
+  /// 解析 Telegram 网页频道预览 HTML，严格跳过属性尾并清洗多余前缀
+  static List<PanResource> parseTelegramHtml(
+    String html, {
+    required String channel,
+    required String fallbackKeyword,
+  }) {
     final msgBlocks = html.split('tgme_widget_message_text');
     if (msgBlocks.length <= 1) return const [];
 
@@ -918,18 +926,29 @@ class BuiltinSearchService {
     final out = <PanResource>[];
     for (var i = 1; i < msgBlocks.length; i++) {
       final block = msgBlocks[i];
-      final endDiv = block.indexOf('</div>');
-      final snippet = endDiv > 0 ? block.substring(0, endDiv) : block;
+      // 跳过 class="tgme_widget_message_text js-message_text" dir="auto"> 这一段起始标签尾
+      final gtIdx = block.indexOf('>');
+      if (gtIdx < 0 || gtIdx + 1 >= block.length) continue;
+      final afterOpenTag = block.substring(gtIdx + 1);
+      final endDiv = afterOpenTag.indexOf('</div>');
+      final snippet = endDiv > 0 ? afterOpenTag.substring(0, endDiv) : afterOpenTag;
+
       final plain = _cleanHtml(
         snippet.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n'),
       );
-      final firstLine = plain
+      var firstLine = plain
           .split('\n')
           .map((e) => e.trim())
           .firstWhere(
             (e) => e.isNotEmpty && !e.startsWith('http'),
-            orElse: () => kw,
+            orElse: () => fallbackKeyword,
           );
+      // 清洗常见模板前缀（如 "名称：" / "标题：" / 残余属性片段）
+      firstLine = firstLine
+          .replaceFirst(RegExp(r'^[^>]*dir="auto"\s*>\s*'), '')
+          .replaceFirst(RegExp(r'^(?:资源名称|名称|片名|标题)[：:\s]+'), '')
+          .trim();
+      if (firstLine.isEmpty) firstLine = fallbackKeyword;
 
       for (final lm in _panLinkRe.allMatches(snippet)) {
         final url = _cleanShareUrl(lm.group(0) ?? '');

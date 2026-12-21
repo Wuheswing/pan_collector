@@ -52,6 +52,21 @@ void main() {
       final enc = BuiltinSearchService.xorUtf16(raw, '672134612');
       expect(BuiltinSearchService.xorUtf16(enc, '672134612'), raw);
     });
+
+    test('Telegram 网页解析不残留 js-message_text HTML 属性并洗净标题前缀', () {
+      const html = '''
+        <div class="tgme_widget_message_text js-message_text" dir="auto">名称：沉默的羔羊 (1991) Dolby Vision 2160p<br/>链接：https://pan.baidu.com/s/11bTFW4abc?pwd=2fqq</div>
+      ''';
+      final items = BuiltinSearchService.parseTelegramHtml(
+        html,
+        channel: 'tgbokee',
+        fallbackKeyword: '沉默的羔羊',
+      );
+      expect(items.length, 1);
+      expect(items.first.title, '沉默的羔羊 (1991) Dolby Vision 2160p');
+      expect(items.first.title, isNot(contains('js-message_text')));
+      expect(items.first.password, '2fqq');
+    });
   });
 
   group('ClipboardSnifferService 剪贴板智能嗅探测试', () {

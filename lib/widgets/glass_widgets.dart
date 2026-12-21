@@ -395,6 +395,9 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
           child: AppBar(
+            systemOverlayStyle: isDark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
             titleSpacing: 16,
             title: Text(
               title,
