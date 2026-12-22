@@ -125,9 +125,18 @@ class BuiltinSearchService {
       // 9. MacCMS 4K 网盘源（虎斑 + 木偶）
       () => _searchMacCmsSite('虎斑资源', 'http://xhban.xyz:20720', kw),
       () => _searchMacCmsSite('木偶资源', 'https://www.muoua.top', kw),
-      // 10. Nyaa 动漫/音乐/综合磁力源
+      // 10. 新增 4 大免验证高产网盘论坛/资源站（BT之家1楼 / 剧透社 / 电影驿站 / KKV）
+      () => _searchLou1(kw),
+      () => _searchJutoushe(kw),
+      () => _searchDyyjpro(kw),
+      () => _searchKkv(kw),
+      // 11. Nyaa 动漫/音乐/综合磁力源
       () => _searchNyaa(kw),
-      // 11. 24 个全品类公开 TG 频道并发源
+      // 12. 各大内容平台免登录直连搜索（B站视频 / GitHub开源 / 豆瓣影音）
+      () => _searchBilibili(kw),
+      () => _searchGithub(kw),
+      () => _searchDouban(kw),
+      // 13. 24 个全品类公开 TG 频道并发源
       if (includeTelegram)
         for (final ch in _tgChannels) () => _searchTelegramChannel(ch, kw),
     ];
@@ -855,7 +864,368 @@ class BuiltinSearchService {
     return batches.expand((e) => e).toList();
   }
 
-  /// 10. Nyaa 动漫/音乐/综合磁力源
+  /// 10a. BT之家 1楼 (lou1) — 老牌 4K/蓝光/剧集神站 JSON API + 详情提取
+  Future<List<PanResource>> _searchLou1(String kw) async {
+    const base = 'http://www.1lou.me';
+    final resp = await _dio.get<dynamic>(
+      '$base/search/api/search.php',
+      queryParameters: {'q': kw, 'page': '1', 'page_size': '8'},
+      options: Options(headers: {'Referer': '$base/'}),
+    );
+    final body = _asMap(resp.data);
+    if (body == null || body['ok'] != true) return const [];
+    final data = _asMap(body['data']);
+    final hits = data?['hits'];
+    if (hits is! List || hits.isEmpty) return const [];
+
+    final targets = hits
+        .map(_asMap)
+        .whereType<Map<String, dynamic>>()
+        .take(6)
+        .toList();
+
+    final now = DateTime.now();
+    Future<List<PanResource>> fetchThread(Map<String, dynamic> hit) async {
+      final title = _cleanHtml((hit['subject'] ?? '').toString());
+      final rawPath = (hit['thread_url'] ?? '').toString().trim();
+      if (title.isEmpty || rawPath.isEmpty) return const [];
+      if (!smartMatchesKeyword(title, kw)) return const [];
+      final fullUrl = rawPath.startsWith('http')
+          ? rawPath
+          : '$base/${rawPath.replaceFirst(RegExp(r'^/+'), '')}';
+      final dResp = await _dio.get<String>(
+        fullUrl,
+        options: Options(headers: {'Referer': '$base/'}),
+      );
+      final html = dResp.data ?? '';
+      if (html.isEmpty) return const [];
+      return _extractPanLinksFromDetailHtml(
+        html,
+        title: title,
+        sourceName: '内置源 · BT之家1楼',
+        now: now,
+      );
+    }
+
+    final batches = await Future.wait(targets.map(fetchThread));
+    return batches.expand((e) => e).toList();
+  }
+
+  /// 10b. 剧透社 (jutoushe)
+  Future<List<PanResource>> _searchJutoushe(String kw) async {
+    const base = 'https://1.star2.cn';
+    final resp = await _dio.get<String>(
+      '$base/search/',
+      queryParameters: {'keyword': kw},
+      options: Options(headers: {'Referer': '$base/'}),
+    );
+    final html = resp.data ?? '';
+    if (html.isEmpty) return const [];
+
+    final linkRe = RegExp(
+      r'<a\b[^>]*class="[^"]*\bmain\b[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>',
+      caseSensitive: false,
+    );
+    final targets = <({String url, String title})>[];
+    for (final m in linkRe.allMatches(html)) {
+      final path = (m.group(1) ?? '').trim();
+      final title = _cleanHtml(m.group(2) ?? '');
+      if (path.isEmpty || title.isEmpty || !smartMatchesKeyword(title, kw)) continue;
+      targets.add((
+        url: path.startsWith('http') ? path : '$base$path',
+        title: title,
+      ));
+      if (targets.length >= 6) break;
+    }
+    if (targets.isEmpty) return const [];
+
+    final now = DateTime.now();
+    final batches = await Future.wait(
+      targets.map((t) async {
+        final dResp = await _dio.get<String>(
+          t.url,
+          options: Options(headers: {'Referer': '$base/'}),
+        );
+        return _extractPanLinksFromDetailHtml(
+          dResp.data ?? '',
+          title: t.title,
+          sourceName: '内置源 · 剧透社',
+          now: now,
+        );
+      }),
+    );
+    return batches.expand((e) => e).toList();
+  }
+
+  /// 10c. 电影驿站 (dyyjpro)
+  Future<List<PanResource>> _searchDyyjpro(String kw) async {
+    const base = 'https://dyyjpro.com';
+    final resp = await _dio.get<String>(
+      '$base/',
+      queryParameters: {'cat': '', 's': kw},
+      options: Options(headers: {'Referer': '$base/'}),
+    );
+    final html = resp.data ?? '';
+    if (html.isEmpty) return const [];
+
+    final postRe = RegExp(
+      r'<a\b[^>]*href="(https?://dyyjpro\.com/\d+\.html?)"[^>]*>([\s\S]*?)</a>',
+      caseSensitive: false,
+    );
+    final targets = <({String url, String title})>[];
+    final seen = <String>{};
+    for (final m in postRe.allMatches(html)) {
+      final url = (m.group(1) ?? '').trim();
+      final title = _cleanHtml(m.group(2) ?? '');
+      if (url.isEmpty || title.length < 2 || !seen.add(url)) continue;
+      if (!smartMatchesKeyword(title, kw)) continue;
+      targets.add((url: url, title: title));
+      if (targets.length >= 5) break;
+    }
+    if (targets.isEmpty) return const [];
+
+    final now = DateTime.now();
+    final batches = await Future.wait(
+      targets.map((t) async {
+        final dResp = await _dio.get<String>(
+          t.url,
+          options: Options(headers: {'Referer': '$base/'}),
+        );
+        return _extractPanLinksFromDetailHtml(
+          dResp.data ?? '',
+          title: t.title,
+          sourceName: '内置源 · 电影驿站',
+          now: now,
+        );
+      }),
+    );
+    return batches.expand((e) => e).toList();
+  }
+
+  /// 10d. KKV 网盘站
+  Future<List<PanResource>> _searchKkv(String kw) async {
+    const base = 'http://kkv.q-23.cn';
+    final resp = await _dio.get<String>(
+      '$base/',
+      queryParameters: {'s': kw},
+      options: Options(headers: {'Referer': '$base/'}),
+    );
+    final html = resp.data ?? '';
+    if (html.isEmpty) return const [];
+
+    final postRe = RegExp(
+      r'<h2\b[^>]*class="[^"]*entry-title[^"]*"[^>]*>[\s\S]*?<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>',
+      caseSensitive: false,
+    );
+    final targets = <({String url, String title})>[];
+    for (final m in postRe.allMatches(html)) {
+      final url = (m.group(1) ?? '').trim();
+      final title = _cleanHtml(m.group(2) ?? '');
+      if (url.isEmpty || title.isEmpty || !smartMatchesKeyword(title, kw)) continue;
+      targets.add((url: url, title: title));
+      if (targets.length >= 5) break;
+    }
+    if (targets.isEmpty) return const [];
+
+    final now = DateTime.now();
+    final batches = await Future.wait(
+      targets.map((t) async {
+        final dResp = await _dio.get<String>(
+          t.url,
+          options: Options(headers: {'Referer': '$base/'}),
+        );
+        return _extractPanLinksFromDetailHtml(
+          dResp.data ?? '',
+          title: t.title,
+          sourceName: '内置源 · KKV',
+          now: now,
+        );
+      }),
+    );
+    return batches.expand((e) => e).toList();
+  }
+
+  List<PanResource> _extractPanLinksFromDetailHtml(
+    String html, {
+    required String title,
+    required String sourceName,
+    required DateTime now,
+  }) {
+    if (html.isEmpty) return const [];
+    final plain = _cleanHtml(html);
+    final found = <PanResource>[];
+    final seen = <String>{};
+    for (final lm in _panLinkRe.allMatches(html)) {
+      final link = _cleanShareUrl(lm.group(0) ?? '');
+      if (link.isEmpty || !seen.add(link)) continue;
+      // 尽量从链接附近 120 字符提取对应的访问码
+      final start = max(0, lm.start - 40);
+      final end = min(html.length, lm.end + 120);
+      final nearby = _cleanHtml(html.substring(start, end));
+      var pwd = PanSouService.extractPassword(link, nearby);
+      if (pwd.isEmpty) {
+        pwd = PanSouService.extractPassword(link, plain);
+      }
+      found.add(
+        PanResource(
+          title: title,
+          url: link,
+          driveType: CloudDriveType.detectFromUrl(link),
+          password: pwd,
+          source: sourceName,
+          collectedAt: now,
+        ),
+      );
+    }
+    return found;
+  }
+
+  /// 12a. 哔哩哔哩 (B站) 公开视频搜索直连
+  Future<List<PanResource>> _searchBilibili(String kw) async {
+    final resp = await _dio.get<dynamic>(
+      'https://api.bilibili.com/x/web-interface/wbi/search/type',
+      queryParameters: {
+        'search_type': 'video',
+        'keyword': kw,
+        'page': '1',
+        'page_size': '10',
+      },
+      options: Options(
+        headers: {
+          'Referer': 'https://m.bilibili.com/',
+          'User-Agent':
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+        },
+      ),
+    );
+    final body = _asMap(resp.data);
+    if (body == null || body['code'] != 0) return const [];
+    final data = _asMap(body['data']);
+    final list = data?['result'];
+    if (list is! List) return const [];
+
+    final now = DateTime.now();
+    final out = <PanResource>[];
+    for (final raw in list) {
+      final item = _asMap(raw);
+      if (item == null) continue;
+      final bvid = (item['bvid'] ?? '').toString().trim();
+      final rawTitle = _cleanHtml((item['title'] ?? '').toString());
+      if (bvid.isEmpty || rawTitle.isEmpty) continue;
+      final author = (item['author'] ?? '').toString().trim();
+      final duration = (item['duration'] ?? '').toString().trim();
+      final pubSec = (item['pubdate'] as num?)?.toInt();
+      final dt = pubSec != null
+          ? DateTime.fromMillisecondsSinceEpoch(pubSec * 1000)
+          : null;
+      final metaParts = <String>[
+        if (author.isNotEmpty) 'UP:$author',
+        if (duration.isNotEmpty) duration,
+      ];
+
+      out.add(
+        PanResource(
+          title: rawTitle,
+          url: 'https://m.bilibili.com/video/$bvid',
+          driveType: CloudDriveType.bilibili,
+          source: metaParts.isEmpty ? 'B站直链' : 'B站 · ${metaParts.join(' · ')}',
+          publishedAt: dt,
+          collectedAt: now,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// 12b. GitHub 开源仓库搜索直连（软件 / 教程 / 资料库神器）
+  Future<List<PanResource>> _searchGithub(String kw) async {
+    final resp = await _dio.get<dynamic>(
+      'https://api.github.com/search/repositories',
+      queryParameters: {
+        'q': kw,
+        'sort': 'stars',
+        'per_page': '8',
+      },
+      options: Options(
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'User-Agent': 'PanCollector/1.2 (iOS)',
+        },
+      ),
+    );
+    final body = _asMap(resp.data);
+    final items = body?['items'];
+    if (items is! List) return const [];
+
+    final now = DateTime.now();
+    final out = <PanResource>[];
+    for (final raw in items) {
+      final item = _asMap(raw);
+      if (item == null) continue;
+      final fullName = (item['full_name'] ?? '').toString().trim();
+      final htmlUrl = (item['html_url'] ?? '').toString().trim();
+      if (fullName.isEmpty || htmlUrl.isEmpty) continue;
+      final desc = (item['description'] ?? '').toString().trim();
+      final stars = (item['stargazers_count'] as num?)?.toInt() ?? 0;
+      final updated = DateTime.tryParse((item['updated_at'] ?? '').toString());
+      final title = desc.isNotEmpty ? '$fullName — $desc' : fullName;
+
+      out.add(
+        PanResource(
+          title: title,
+          url: htmlUrl,
+          driveType: CloudDriveType.github,
+          source: 'GitHub · ★ $stars',
+          publishedAt: updated,
+          collectedAt: now,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// 12c. 豆瓣影音条目搜索直连
+  Future<List<PanResource>> _searchDouban(String kw) async {
+    final resp = await _dio.get<dynamic>(
+      'https://movie.douban.com/j/subject_suggest',
+      queryParameters: {'q': kw},
+      options: Options(
+        headers: {
+          'Referer': 'https://movie.douban.com/',
+          'User-Agent':
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+        },
+      ),
+    );
+    final list = resp.data;
+    if (list is! List) return const [];
+
+    final now = DateTime.now();
+    final out = <PanResource>[];
+    for (final raw in list.take(6)) {
+      final item = _asMap(raw);
+      if (item == null) continue;
+      final title = (item['title'] ?? '').toString().trim();
+      final url = (item['url'] ?? '').toString().trim();
+      if (title.isEmpty || url.isEmpty) continue;
+      final year = (item['year'] ?? '').toString().trim();
+      final sub = (item['sub_title'] ?? '').toString().trim();
+      final display = year.isNotEmpty ? '$title ($year)' : title;
+
+      out.add(
+        PanResource(
+          title: sub.isNotEmpty && sub != title ? '$display · $sub' : display,
+          url: url,
+          driveType: CloudDriveType.douban,
+          source: '豆瓣影音',
+          collectedAt: now,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// 11. Nyaa 动漫/音乐/综合磁力源
   Future<List<PanResource>> _searchNyaa(String kw) async {
     final resp = await _dio.get<String>(
       'https://nyaa.si/',

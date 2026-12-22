@@ -10,6 +10,9 @@ enum CloudDriveType {
   pan123,
   tianyi,
   magnet,
+  bilibili,
+  github,
+  douban,
   other;
 
   String get key => switch (this) {
@@ -22,6 +25,9 @@ enum CloudDriveType {
         CloudDriveType.pan123 => '123',
         CloudDriveType.tianyi => 'tianyi',
         CloudDriveType.magnet => 'magnet',
+        CloudDriveType.bilibili => 'bilibili',
+        CloudDriveType.github => 'github',
+        CloudDriveType.douban => 'douban',
         CloudDriveType.other => 'other',
       };
 
@@ -35,7 +41,10 @@ enum CloudDriveType {
         CloudDriveType.pan123 => '123云盘',
         CloudDriveType.tianyi => '天翼云盘',
         CloudDriveType.magnet => '磁力链接',
-        CloudDriveType.other => '其他网盘',
+        CloudDriveType.bilibili => '哔哩哔哩',
+        CloudDriveType.github => 'GitHub',
+        CloudDriveType.douban => '豆瓣影音',
+        CloudDriveType.other => '其他平台',
       };
 
   String get shortLabel => switch (this) {
@@ -48,6 +57,9 @@ enum CloudDriveType {
         CloudDriveType.pan123 => '123',
         CloudDriveType.tianyi => '天翼',
         CloudDriveType.magnet => '磁力',
+        CloudDriveType.bilibili => 'B站',
+        CloudDriveType.github => 'GitHub',
+        CloudDriveType.douban => '豆瓣',
         CloudDriveType.other => '其他',
       };
 
@@ -61,8 +73,16 @@ enum CloudDriveType {
         CloudDriveType.pan123 => const Color(0xFF2AC47E),
         CloudDriveType.tianyi => const Color(0xFFE64A19),
         CloudDriveType.magnet => const Color(0xFF8E24AA),
+        CloudDriveType.bilibili => const Color(0xFFFB7299),
+        CloudDriveType.github => const Color(0xFF475569),
+        CloudDriveType.douban => const Color(0xFF00B51D),
         CloudDriveType.other => const Color(0xFF607D8B),
       };
+
+  bool get isContentPlatform =>
+      this == CloudDriveType.bilibili ||
+      this == CloudDriveType.github ||
+      this == CloudDriveType.douban;
 
   bool get supportsDirectTransfer =>
       this == CloudDriveType.quark ||
@@ -110,6 +130,15 @@ enum CloudDriveType {
     if (lower.contains('magnet') || lower.contains('磁力') || lower.contains('ed2k')) {
       return CloudDriveType.magnet;
     }
+    if (lower.contains('bilibili') || lower.contains('b站') || lower.contains('哔哩')) {
+      return CloudDriveType.bilibili;
+    }
+    if (lower.contains('github')) {
+      return CloudDriveType.github;
+    }
+    if (lower.contains('douban') || lower.contains('豆瓣')) {
+      return CloudDriveType.douban;
+    }
     if (fallbackUrl != null && fallbackUrl.isNotEmpty) {
       return detectFromUrl(fallbackUrl);
     }
@@ -128,13 +157,21 @@ enum CloudDriveType {
       return CloudDriveType.pan115;
     }
     if (lower.contains('pan.xunlei.com')) return CloudDriveType.xunlei;
-    if (lower.contains('123pan.com') || lower.contains('123684.com') || lower.contains('123865.com')) {
+    if (lower.contains('123pan.com') ||
+        lower.contains('123684.com') ||
+        lower.contains('123865.com') ||
+        lower.contains('123912.com')) {
       return CloudDriveType.pan123;
     }
     if (lower.contains('cloud.189.cn')) return CloudDriveType.tianyi;
     if (lower.startsWith('magnet:') || lower.startsWith('ed2k:')) {
       return CloudDriveType.magnet;
     }
+    if (lower.contains('bilibili.com') || lower.contains('b23.tv')) {
+      return CloudDriveType.bilibili;
+    }
+    if (lower.contains('github.com')) return CloudDriveType.github;
+    if (lower.contains('douban.com')) return CloudDriveType.douban;
     return CloudDriveType.other;
   }
 }

@@ -21,6 +21,8 @@ class ResourceCard extends StatelessWidget {
     this.onToggleSelect,
     this.onCollect,
     this.onTransfer,
+    this.onSniffedCollect,
+    this.onSniffedTransfer,
     this.onEdit,
     this.onCheckLink,
     this.onDelete,
@@ -35,6 +37,8 @@ class ResourceCard extends StatelessWidget {
   final VoidCallback? onToggleSelect;
   final VoidCallback? onCollect;
   final VoidCallback? onTransfer;
+  final Future<void> Function(PanResource item)? onSniffedCollect;
+  final Future<void> Function(PanResource item)? onSniffedTransfer;
   final VoidCallback? onEdit;
   final VoidCallback? onCheckLink;
   final VoidCallback? onDelete;
@@ -64,7 +68,7 @@ class ResourceCard extends StatelessWidget {
     final raw = resource.url.trim();
     final lower = raw.toLowerCase();
 
-    // 普通网盘网页链接直接在 App 内部打开，不再强制跳去外部 Safari 浏览器
+    // 普通网盘/平台网页链接直接在 App 内部打开，不再强制跳去外部 Safari 浏览器
     if (lower.startsWith('http://') || lower.startsWith('https://')) {
       await Navigator.push<void>(
         context,
@@ -74,6 +78,8 @@ class ResourceCard extends StatelessWidget {
             isCollected: isCollected,
             onCollect: onCollect,
             onTransfer: onTransfer,
+            onSniffedCollect: onSniffedCollect,
+            onSniffedTransfer: onSniffedTransfer,
           ),
         ),
       );
@@ -271,31 +277,45 @@ class ResourceCard extends StatelessWidget {
                     if (onCollect != null && onTransfer != null) const SizedBox(width: 8),
                     if (onTransfer != null)
                       Expanded(
-                        child: LiquidButton(
-                          primary: resource.driveType.supportsDirectTransfer,
-                          onPressed: isTransferring ? null : onTransfer,
-                          borderRadius: 14,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (isTransferring)
-                                const SizedBox(
-                                  width: 13,
-                                  height: 13,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              else
-                                const Icon(CupertinoIcons.cloud_download, size: 15),
-                              const SizedBox(width: 5),
-                              Text(
-                                resource.driveType.supportsDirectTransfer ? '一键转存' : '转存',
+                        child: resource.driveType.isContentPlatform
+                            ? LiquidButton(
+                                primary: true,
+                                onPressed: () => _openUrl(context),
+                                borderRadius: 14,
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(CupertinoIcons.play_circle_fill, size: 15),
+                                    SizedBox(width: 5),
+                                    Text('应用内直开'),
+                                  ],
+                                ),
+                              )
+                            : LiquidButton(
+                                primary: resource.driveType.supportsDirectTransfer,
+                                onPressed: isTransferring ? null : onTransfer,
+                                borderRadius: 14,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (isTransferring)
+                                      const SizedBox(
+                                        width: 13,
+                                        height: 13,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    else
+                                      const Icon(CupertinoIcons.cloud_download, size: 15),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      resource.driveType.supportsDirectTransfer ? '一键转存' : '转存',
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
                       ),
                     const SizedBox(width: 6),
                     LiquidButton(

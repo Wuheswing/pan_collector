@@ -16,6 +16,7 @@ import '../services/settings_service.dart';
 import '../services/transfer/transfer_manager.dart';
 import '../widgets/glass_widgets.dart';
 import '../widgets/resource_card.dart';
+import 'in_app_browser_page.dart';
 
 enum _ResultSort { smart, latest, hasPassword }
 
@@ -76,7 +77,34 @@ class _SearchPageState extends State<SearchPage> {
     CloudDriveType.pan115,
     CloudDriveType.tianyi,
     CloudDriveType.magnet,
+    CloudDriveType.bilibili,
+    CloudDriveType.github,
+    CloudDriveType.douban,
   ];
+
+  void _openPlatformDirectSearch({
+    required String platformName,
+    required String url,
+    CloudDriveType driveType = CloudDriveType.other,
+  }) {
+    final kw = _searchCtrl.text.trim();
+    Navigator.push<void>(
+      context,
+      CupertinoPageRoute<void>(
+        builder: (_) => InAppResourceBrowserPage(
+          resource: PanResource(
+            title: '$platformName · $kw',
+            url: url,
+            driveType: driveType,
+            source: platformName,
+            collectedAt: DateTime.now(),
+          ),
+          onSniffedCollect: (item) => _collect(item),
+          onSniffedTransfer: (item) => _transfer(item),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -463,6 +491,90 @@ class _SearchPageState extends State<SearchPage> {
           ),
         ),
 
+        // 输入了关键词时，展示「各大平台应用内直达」快捷条（点开在 App 内浏览，且支持一键嗅探贴子里的网盘链接）
+        if (_searchCtrl.text.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: SizedBox(
+              height: 34,
+              child: Builder(
+                builder: (context) {
+                  final enc = Uri.encodeComponent(_searchCtrl.text.trim());
+                  final platforms = [
+                    (
+                      name: '小红书',
+                      emoji: '📕',
+                      url: 'https://www.xiaohongshu.com/search_result?keyword=$enc',
+                      type: CloudDriveType.other,
+                    ),
+                    (
+                      name: 'B站',
+                      emoji: '📺',
+                      url: 'https://m.bilibili.com/search?keyword=$enc',
+                      type: CloudDriveType.bilibili,
+                    ),
+                    (
+                      name: '知乎',
+                      emoji: '💡',
+                      url: 'https://www.zhihu.com/search?type=content&q=$enc',
+                      type: CloudDriveType.other,
+                    ),
+                    (
+                      name: '微博',
+                      emoji: '🔥',
+                      url: 'https://m.weibo.cn/search?containerid=100103type%3D1%26q%3D$enc',
+                      type: CloudDriveType.other,
+                    ),
+                    (
+                      name: '豆瓣',
+                      emoji: '🎬',
+                      url: 'https://m.douban.com/search/?query=$enc',
+                      type: CloudDriveType.douban,
+                    ),
+                    (
+                      name: '贴吧',
+                      emoji: '💬',
+                      url: 'https://tieba.baidu.com/mo/q/searchpage?word=$enc',
+                      type: CloudDriveType.other,
+                    ),
+                    (
+                      name: 'GitHub',
+                      emoji: '💻',
+                      url: 'https://github.com/search?q=$enc',
+                      type: CloudDriveType.github,
+                    ),
+                    (
+                      name: '必应搜盘',
+                      emoji: '🌐',
+                      url: 'https://cn.bing.com/search?q=$enc+%E7%BD%91%E7%9B%98',
+                      type: CloudDriveType.other,
+                    ),
+                  ];
+                  return ListView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final p in platforms)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: LiquidPillChip(
+                            label: '${p.emoji} ${p.name}',
+                            selected: false,
+                            onTap: () => _openPlatformDirectSearch(
+                              platformName: p.name,
+                              url: p.url,
+                              driveType: p.type,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+
         // 有搜索结果时展开：二次精准筛词 + 排序 + 订阅追更工具栏
         if (_results.isNotEmpty)
           Padding(
@@ -719,6 +831,8 @@ class _SearchPageState extends State<SearchPage> {
                         },
                         onCollect: () => _collect(item),
                         onTransfer: () => _transfer(item),
+                        onSniffedCollect: (s) => _collect(s),
+                        onSniffedTransfer: (s) => _transfer(s),
                       );
                     },
                   ),

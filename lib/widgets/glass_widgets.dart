@@ -642,6 +642,25 @@ class DriveMiniIcon extends StatelessWidget {
             size: size * 0.64,
             color: Colors.white,
           ),
+        CloudDriveType.bilibili => Icon(
+            CupertinoIcons.play_rectangle_fill,
+            size: size * 0.64,
+            color: Colors.white,
+          ),
+        CloudDriveType.github => Icon(
+            CupertinoIcons.chevron_left_slash_chevron_right,
+            size: size * 0.62,
+            color: Colors.white,
+          ),
+        CloudDriveType.douban => Text(
+            '豆',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: size * 0.56,
+              fontWeight: FontWeight.w900,
+              height: 1.0,
+            ),
+          ),
         CloudDriveType.other => Icon(
             CupertinoIcons.folder_fill,
             size: size * 0.60,
